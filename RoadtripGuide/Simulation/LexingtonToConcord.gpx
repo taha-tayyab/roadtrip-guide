@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Simulated drive along the Battle Road, Lexington Green to the Old North Bridge (~30 mph).
+     In Xcode: run the app, then Debug > Simulate Location > LexingtonToConcord. -->
+<gpx version="1.1" creator="RoadtripGuide">
+  <wpt lat="42.4494" lon="-71.2310"><time>2026-01-01T12:00:00Z</time></wpt>
+  <wpt lat="42.4466" lon="-71.2405"><time>2026-01-01T12:01:00Z</time></wpt>
+  <wpt lat="42.4470" lon="-71.2560"><time>2026-01-01T12:02:30Z</time></wpt>
+  <wpt lat="42.4490" lon="-71.2700"><time>2026-01-01T12:03:55Z</time></wpt>
+  <wpt lat="42.4509" lon="-71.2826"><time>2026-01-01T12:05:10Z</time></wpt>
+  <wpt lat="42.4518" lon="-71.3000"><time>2026-01-01T12:06:50Z</time></wpt>
+  <wpt lat="42.4560" lon="-71.3250"><time>2026-01-01T12:09:20Z</time></wpt>
+  <wpt lat="42.4586" lon="-71.3370"><time>2026-01-01T12:10:35Z</time></wpt>
+  <wpt lat="42.4604" lon="-71.3489"><time>2026-01-01T12:11:45Z</time></wpt>
+  <wpt lat="42.4650" lon="-71.3497"><time>2026-01-01T12:12:25Z</time></wpt>
+  <wpt lat="42.4688" lon="-71.3505"><time>2026-01-01T12:13:00Z</time></wpt>
+</gpx>

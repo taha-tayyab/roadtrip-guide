@@ -1,0 +1,76 @@
+import Foundation
+
+/// Turns a trigger into the words the narrator says.
+public struct NarrationComposer: Sendable {
+    public var preferences: UserPreferences
+
+    public init(preferences: UserPreferences) {
+        self.preferences = preferences
+    }
+
+    public func compose(_ trigger: Trigger, at date: Date = Date()) -> Narration {
+        let poi = trigger.poi
+        let kid = preferences.ageBand.usesKidText
+        let body = kid ? (poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)) : poi.summary
+        let text = "\(introduction(for: trigger, kid: kid)) \(body)"
+        return Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.url)
+    }
+
+    func introduction(for trigger: Trigger, kid: Bool) -> String {
+        let name = trigger.poi.name
+        let rel = trigger.relation
+        let ahead = rel.alongTrack ?? rel.distance
+        let distancePhrase = ahead > 200 ? ", in about \(Self.spokenDistance(ahead, units: preferences.units))" : ""
+
+        if trigger.poi.kind == .town {
+            return kid ? "We're coming into \(name)!" : "Coming up: \(name)."
+        }
+
+        switch rel.side {
+        case .left, .right:
+            let side = rel.side.rawValue
+            if trigger.poi.kind.isVisible {
+                return kid ? "Look out the \(side) window! That's \(name)."
+                           : "Coming up on your \(side)\(distancePhrase): \(name)."
+            }
+            return kid ? "Guess what? Just off to the \(side) is \(name)."
+                       : "Off to your \(side)\(distancePhrase): \(name)."
+        case .ahead:
+            return kid ? "Look straight ahead! We're heading toward \(name)."
+                       : "Straight ahead\(distancePhrase): \(name)."
+        case .behind:
+            return kid ? "We just passed \(name)." : "We've just passed \(name)."
+        case .around:
+            return kid ? "Right around here is \(name)." : "You're near \(name)."
+        }
+    }
+
+    /// "about 300 feet", "half a mile", "1.5 kilometers" — rounded the way people talk.
+    public static func spokenDistance(_ meters: Double, units: DistanceUnits) -> String {
+        switch units {
+        case .imperial:
+            let miles = meters / 1609.344
+            if miles < 0.1 {
+                let feet = max(50, (meters * 3.28084 / 50).rounded() * 50)
+                return "\(Int(feet)) feet"
+            }
+            if miles < 0.375 { return "a quarter mile" }
+            if miles < 0.625 { return "half a mile" }
+            if miles < 0.875 { return "three quarters of a mile" }
+            if miles < 1.25 { return "a mile" }
+            return "\(format(miles)) miles"
+        case .metric:
+            if meters < 1000 {
+                let rounded = max(50, (meters / 50).rounded() * 50)
+                return "\(Int(rounded)) meters"
+            }
+            let km = meters / 1000
+            return km < 1.25 ? "a kilometer" : "\(format(km)) kilometers"
+        }
+    }
+
+    private static func format(_ value: Double) -> String {
+        let rounded = (value * 2).rounded() / 2   // nearest half
+        return rounded == rounded.rounded() ? String(Int(rounded)) : String(format: "%.1f", rounded)
+    }
+}

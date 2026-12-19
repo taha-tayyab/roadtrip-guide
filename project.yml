@@ -1,0 +1,44 @@
+# XcodeGen spec. On a Mac: `brew install xcodegen && xcodegen` to produce RoadtripGuide.xcodeproj.
+name: RoadtripGuide
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  RoadtripCore:
+    path: Packages/RoadtripCore
+
+targets:
+  RoadtripGuide:
+    type: application
+    platform: iOS
+    sources:
+      - path: RoadtripGuide
+        excludes:
+          - "Simulation/**"
+      - path: RoadtripGuide/Simulation
+        buildPhase: none
+    dependencies:
+      - package: RoadtripCore
+    info:
+      path: RoadtripGuide/Info.plist
+      properties:
+        CFBundleDisplayName: Roadtrip Guide
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocationWhenInUseUsageDescription: Roadtrip Guide uses your location, speed and direction to tell you about places as you pass them.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Roadtrip Guide keeps narrating with the screen locked while a trip is running.
+        UIBackgroundModes:
+          - location
+          - audio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.roadtripguide
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: ""
