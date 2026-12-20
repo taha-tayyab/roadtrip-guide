@@ -25,6 +25,9 @@ public struct NarrationComposer: Sendable {
         if trigger.poi.kind == .town {
             return kid ? "We're coming into \(name)!" : "Coming up: \(name)."
         }
+        if trigger.poi.kind == .crossing {
+            return kid ? "Here comes \(name)!" : "Coming up: \(name)."
+        }
 
         switch rel.side {
         case .left, .right:

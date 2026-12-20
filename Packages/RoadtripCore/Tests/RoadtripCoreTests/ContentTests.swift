@@ -30,6 +30,18 @@ final class ContentTests: XCTestCase {
         XCTAssertEqual(kid.text, "Look out the right window! That's Old North Bridge. This little bridge is famous!")
     }
 
+    func testCrossingsAnnounceWithoutSide() {
+        let river = POI(id: "r", name: "the Susquehanna River", coordinate: Coordinate(latitude: 0, longitude: 0),
+                        kind: .crossing, themes: [.nature], summary: "A long river. It is very long indeed.")
+        let relation = Relation(distance: 600, relativeBearing: 20, alongTrack: 560, crossTrack: 200, side: .right)
+        var prefs = UserPreferences()
+        let adult = NarrationComposer(preferences: prefs).compose(Trigger(poi: river, relation: relation, score: 1))
+        XCTAssertTrue(adult.text.hasPrefix("Coming up: the Susquehanna River."))
+        prefs.ageBand = .littleKids
+        let kid = NarrationComposer(preferences: prefs).compose(Trigger(poi: river, relation: relation, score: 1))
+        XCTAssertTrue(kid.text.hasPrefix("Here comes the Susquehanna River!"))
+    }
+
     func testFirstSentenceSkipsAbbreviations() {
         XCTAssertEqual(ContentClassifier.firstSentence(of: "Mt. Washington is the highest peak in the Northeast. It is windy."),
                        "Mt. Washington is the highest peak in the Northeast.")

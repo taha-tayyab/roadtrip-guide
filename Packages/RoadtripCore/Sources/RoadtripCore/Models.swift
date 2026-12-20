@@ -122,11 +122,13 @@ public enum POIKind: String, Codable, Sendable {
     case natural
     case town
     case roadside
+    /// Something we drive over or through: a river, bridge, tunnel or state line.
+    case crossing
 
     /// Whether it makes sense to say "look to your right".
     public var isVisible: Bool {
         switch self {
-        case .landmark, .natural, .roadside: true
+        case .landmark, .natural, .roadside, .crossing: true
         case .historicSite, .town: false
         }
     }
@@ -140,6 +142,7 @@ public enum POIKind: String, Codable, Sendable {
         case .natural: 2000
         case .town: 3000
         case .roadside: 400
+        case .crossing: 2500
         }
     }
 
@@ -150,6 +153,7 @@ public enum POIKind: String, Codable, Sendable {
         case .natural: "leaf.fill"
         case .town: "house.fill"
         case .roadside: "star.fill"
+        case .crossing: "road.lanes"
         }
     }
 }
