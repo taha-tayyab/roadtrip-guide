@@ -32,6 +32,29 @@ public enum WikipediaGeoSearch {
         return components.url!
     }
 
+    /// The whole article as plain text (Wikipedia returns at most one full extract per request).
+    public static func fullExtractURL(pageID: Int, language: String = "en") -> URL {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "\(language).wikipedia.org"
+        components.path = "/w/api.php"
+        components.queryItems = [
+            .init(name: "action", value: "query"),
+            .init(name: "format", value: "json"),
+            .init(name: "formatversion", value: "2"),
+            .init(name: "prop", value: "extracts"),
+            .init(name: "explaintext", value: "1"),
+            .init(name: "exsectionformat", value: "plain"),
+            .init(name: "exchars", value: "4000"),
+            .init(name: "pageids", value: String(pageID)),
+        ]
+        return components.url!
+    }
+
+    public static func fullExtract(from data: Data) throws -> String? {
+        try JSONDecoder().decode(Response.self, from: data).query?.pages?.first?.extract
+    }
+
     public struct Response: Decodable {
         public struct Query: Decodable { public var pages: [Page]? }
         public struct Page: Decodable {
@@ -59,10 +82,11 @@ public enum WikipediaGeoSearch {
         else { return nil }
 
         let themes = ContentClassifier.themes(title: page.title, description: page.description, extract: extract)
-        let kind = ContentClassifier.kind(description: page.description, themes: themes)
+        let kind = ContentClassifier.kind(description: page.description, themes: themes, extract: extract)
         return POI(
             id: "wiki-\(page.pageid)",
-            name: page.title,
+            // "Clifton, Virginia" is just "Clifton" out loud; the state is said once, elsewhere.
+            name: kind == .town ? String(page.title.prefix { $0 != "," }) : page.title,
             coordinate: Coordinate(latitude: coord.lat, longitude: coord.lon),
             kind: kind,
             themes: themes.isEmpty ? [.history] : themes,
@@ -70,7 +94,8 @@ public enum WikipediaGeoSearch {
             summary: extract,
             priority: kind == .town ? 1 : 2,
             source: .wikipedia,
-            url: page.fullurl
+            url: page.fullurl,
+            pageID: page.pageid
         )
     }
 }

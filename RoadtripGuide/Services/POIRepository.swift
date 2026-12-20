@@ -13,6 +13,8 @@ final class POIRepository {
     @ObservationIgnored private var byID: [String: POI] = [:]
     @ObservationIgnored private var lastFetchCenter: Coordinate?
     @ObservationIgnored private var isFetching = false
+    /// Wikipedia towns we checked and found nothing worth saying about.
+    @ObservationIgnored private var quietTowns: Set<String> = []
 
     /// Look this far ahead of the car when choosing where to search.
     private let lookahead = 4_000.0
@@ -44,10 +46,33 @@ final class POIRepository {
             let found = try WikipediaGeoSearch.pois(from: data)
             lastFetchCenter = center
             lastError = nil
-            merge(found, near: state.coordinate)
+            merge(found.filter { $0.kind != .town }, near: state.coordinate)
+            // Towns join only once we've found real facts about them in the full article.
+            for town in found where town.kind == .town && byID[town.id] == nil && !quietTowns.contains(town.id) {
+                if let enriched = await withFacts(town) {
+                    merge([enriched], near: state.coordinate)
+                } else {
+                    quietTowns.insert(town.id)
+                }
+            }
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    private func withFacts(_ town: POI) async -> POI? {
+        var full: String?
+        if let pageID = town.pageID {
+            var request = URLRequest(url: WikipediaGeoSearch.fullExtractURL(pageID: pageID))
+            request.setValue("RoadtripGuide/0.1 (iOS)", forHTTPHeaderField: "User-Agent")
+            if let (data, _) = try? await URLSession.shared.data(for: request) {
+                full = try? WikipediaGeoSearch.fullExtract(from: data)
+            }
+        }
+        guard let facts = TownFacts.extract(summary: town.summary, fullText: full) else { return nil }
+        var enriched = town
+        enriched.townFacts = facts
+        return enriched
     }
 
     private func merge(_ found: [POI], near position: Coordinate) {

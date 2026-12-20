@@ -181,10 +181,15 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
     public var priority: Int
     public var source: POISource
     public var url: URL?
+    /// Wikipedia page id, for fetching the full article.
+    public var pageID: Int?
+    /// For towns from Wikipedia: what to say instead of census boilerplate. Loaded on demand.
+    public var townFacts: TownFacts?
 
     public init(id: String, name: String, coordinate: Coordinate, kind: POIKind, themes: Set<Theme>,
                 minAge: Int = 0, year: Int? = nil, summary: String, kidSummary: String? = nil,
-                reachMeters: Double? = nil, priority: Int = 2, source: POISource = .curated, url: URL? = nil) {
+                reachMeters: Double? = nil, priority: Int = 2, source: POISource = .curated, url: URL? = nil,
+                pageID: Int? = nil, townFacts: TownFacts? = nil) {
         self.id = id
         self.name = name
         self.coordinate = coordinate
@@ -198,6 +203,8 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
         self.priority = priority
         self.source = source
         self.url = url
+        self.pageID = pageID
+        self.townFacts = townFacts
     }
 
     public var reach: Double { reachMeters ?? kind.defaultReach }

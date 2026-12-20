@@ -16,6 +16,8 @@ final class TripModel {
     private(set) var log: [Narration] = []
 
     @ObservationIgnored private var engine = TriggerEngine()
+    /// Remembers which states have been named this trip.
+    @ObservationIgnored private let tidier = GeoTidier()
 
     init() {
         location.onUpdate = { [weak self] state in self?.handle(state) }
@@ -24,6 +26,7 @@ final class TripModel {
     func start() {
         isActive = true
         engine.reset()
+        tidier.reset()
         narrator.rate = preferences.value.speechRate
         location.start()
         narrator.speak(preferences.value.ageBand.usesKidText
@@ -61,7 +64,7 @@ final class TripModel {
         engine.config.leadTimeSeconds = prefs.leadTimeSeconds
         guard let trigger = engine.next(state: state, pois: repository.pois, preferences: prefs) else { return }
 
-        let narration = NarrationComposer(preferences: prefs).compose(trigger, at: state.timestamp)
+        let narration = NarrationComposer(preferences: prefs, tidier: tidier).compose(trigger, at: state.timestamp)
         current = narration
         log.insert(narration, at: 0)
         narrator.rate = prefs.speechRate

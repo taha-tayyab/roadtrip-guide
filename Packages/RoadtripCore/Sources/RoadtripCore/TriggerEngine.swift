@@ -40,6 +40,8 @@ public struct TriggerConfig: Sendable {
     public var repeatAfterSeconds: Double = 6 * 3600
     /// Still announce a POI we're just passing (meters behind abeam).
     public var passedTolerance: Double = 30
+    /// At most one Wikipedia town in this window, so a string of small places doesn't crowd out landmarks.
+    public var townGapSeconds: Double = 600
 
     public init() {}
 }
@@ -60,6 +62,7 @@ public struct TriggerEngine: Sendable {
     public var config: TriggerConfig
     public private(set) var announced: [String: Date] = [:]
     public private(set) var lastNarrationAt: Date?
+    public private(set) var lastTownAt: Date?
 
     public init(config: TriggerConfig = TriggerConfig()) {
         self.config = config
@@ -75,6 +78,11 @@ public struct TriggerEngine: Sendable {
         for poi in pois where preferences.allows(poi) {
             if let last = announced[poi.id], now.timeIntervalSince(last) < config.repeatAfterSeconds {
                 continue
+            }
+            if poi.kind == .town && poi.source == .wikipedia {
+                // Only towns with something to say, and not too many of them.
+                guard poi.townFacts != nil else { continue }
+                if let lastTown = lastTownAt, now.timeIntervalSince(lastTown) < config.townGapSeconds { continue }
             }
             let rel = Geo.relation(from: state.coordinate, to: poi.coordinate, direction: direction)
 
@@ -108,10 +116,12 @@ public struct TriggerEngine: Sendable {
     public mutating func record(_ poi: POI, at date: Date) {
         announced[poi.id] = date
         lastNarrationAt = date
+        if poi.kind == .town { lastTownAt = date }
     }
 
     public mutating func reset() {
         announced = [:]
         lastNarrationAt = nil
+        lastTownAt = nil
     }
 }

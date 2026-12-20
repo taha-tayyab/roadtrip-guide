@@ -358,7 +358,7 @@ function compose({p, r}){
   } else if (r.side === "ahead") intro = kid ? `Look straight ahead! We're heading toward ${name}.` : `Straight ahead${dp}: ${name}.`;
   else if (r.side === "behind") intro = kid ? `We just passed ${name}.` : `We've just passed ${name}.`;
   else intro = kid ? `Right around here is ${name}.` : `You're near ${name}.`;
-  const body = p.facts ? (kid ? p.facts.kid : p.facts.adult)
+  const body = p.facts ? tidyGeo(kid ? p.facts.kid : p.facts.adult)
     : p.source === "wikipedia" ? tidyGeo(kid ? firstSentence(p.summary) : p.summary)
     : (kid ? (p.kidSummary || firstSentence(p.summary)) : p.summary);
   const sideLabel = {left:"On your left", right:"On your right", ahead:"Straight ahead", behind:"Just passed", around:"Nearby"}[r.side];
@@ -452,7 +452,7 @@ function townFacts(p, full){
   }
   if (notable) adult.push(notable);
   if (notable && kid.length < 2) kid.push(firstSentence(notable));
-  return {adult: tidyGeo(adult.join(" ")), kid: tidyGeo(kid.join(" "))};
+  return {adult: adult.join(" "), kid: kid.join(" ")};
 }
 async function enrichTown(p){
   if (p.facts !== undefined || p.enriching) return;

@@ -3,15 +3,25 @@ import Foundation
 /// Turns a trigger into the words the narrator says.
 public struct NarrationComposer: Sendable {
     public var preferences: UserPreferences
+    /// Shared across a trip so each state is named only once.
+    public let tidier: GeoTidier
 
-    public init(preferences: UserPreferences) {
+    public init(preferences: UserPreferences, tidier: GeoTidier = GeoTidier()) {
         self.preferences = preferences
+        self.tidier = tidier
     }
 
     public func compose(_ trigger: Trigger, at date: Date = Date()) -> Narration {
         let poi = trigger.poi
         let kid = preferences.ageBand.usesKidText
-        let body = kid ? (poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)) : poi.summary
+        let body: String
+        if let facts = poi.townFacts {
+            body = tidier.tidy(kid ? facts.kid : facts.adult)
+        } else if poi.source == .wikipedia {
+            body = tidier.tidy(kid ? ContentClassifier.firstSentence(of: poi.summary) : poi.summary)
+        } else {
+            body = kid ? (poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)) : poi.summary
+        }
         let text = "\(introduction(for: trigger, kid: kid)) \(body)"
         return Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.url)
     }

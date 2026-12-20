@@ -70,9 +70,14 @@ public enum ContentClassifier {
         return !excludedDescriptions.contains { description.contains($0) }
     }
 
-    public static func kind(description: String?, themes: Set<Theme>) -> POIKind {
+    public static func kind(description: String?, themes: Set<Theme>, extract: String? = nil) -> POIKind {
         let description = description?.lowercased() ?? ""
         if townDescriptions.contains(where: { description.contains($0) }) { return .town }
+        // Many small places have no description; their first sentence gives them away.
+        if let extract, extract.regexMatches(#"^[^.]*\b(is|was) an? (census-designated place|unincorporated community|town|city|village|borough|township|hamlet)\b"#,
+                                             caseInsensitive: true) {
+            return .town
+        }
         if themes.contains(.roadsideQuirky) { return .roadside }
         if themes.contains(.military) || themes.contains(.indigenousHistory) { return .historicSite }
         if themes.contains(.nature) || themes.contains(.geology) { return .natural }
