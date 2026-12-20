@@ -280,7 +280,7 @@ function relation(o,t,dir){
 }
 
 // ---------- Trigger engine (same rules as the iOS app) ----------
-const engine = {announced:{}, last:null};
+const engine = {announced:{}, last:null, lastTown:null};
 const ageInfo = () => AGES.find(a => a[0] === prefs.age) || AGES[3];
 const reachOf = p => p.reachMeters || REACH[p.kind] || 600;
 function allows(p){
@@ -294,6 +294,10 @@ function candidates(s){
     if (!allows(p)) continue;
     const a = engine.announced[p.id];
     if (a && s.t - a < 6*3600e3) continue;
+    if (p.kind === "town" && p.source === "wikipedia") {
+      if (!p.facts) { if (p.facts === undefined) enrichTown(p); continue; }   // still loading, or nothing worth saying
+      if (engine.lastTown && s.t - engine.lastTown < 10*60e3) continue;
+    }
     const r = relation(s.pos, p.pos, dir), reach = reachOf(p);
     if (dir != null) {
       if (Math.abs(r.cross) > reach || r.along < -30) continue;
@@ -309,6 +313,7 @@ function nextTrigger(s){
   const c = candidates(s)[0];
   if (!c) return null;
   engine.announced[c.p.id] = s.t; engine.last = s.t;
+  if (c.p.kind === "town") engine.lastTown = s.t;
   return c;
 }
 
@@ -353,7 +358,9 @@ function compose({p, r}){
   } else if (r.side === "ahead") intro = kid ? `Look straight ahead! We're heading toward ${name}.` : `Straight ahead${dp}: ${name}.`;
   else if (r.side === "behind") intro = kid ? `We just passed ${name}.` : `We've just passed ${name}.`;
   else intro = kid ? `Right around here is ${name}.` : `You're near ${name}.`;
-  const body = kid ? (p.kidSummary || firstSentence(p.summary)) : p.summary;
+  const body = p.facts ? (kid ? p.facts.kid : p.facts.adult)
+    : p.source === "wikipedia" ? tidyGeo(kid ? firstSentence(p.summary) : p.summary)
+    : (kid ? (p.kidSummary || firstSentence(p.summary)) : p.summary);
   const sideLabel = {left:"On your left", right:"On your right", ahead:"Straight ahead", behind:"Just passed", around:"Nearby"}[r.side];
   return {id:p.id, p, title: cap(name), text: `${intro} ${body}`, body, intro,
           meta: p.kind === "crossing" ? "Coming up" : `${sideLabel}${r.along != null && r.along > 50 ? " · " + shortDistance(r.along) : ""}`,
@@ -391,13 +398,74 @@ function wikiPOI(pg){
   const text = `${pg.title} ${desc} ${ex}`;
   const themes = Object.keys(KW).filter(t => matchesAny(KW[t], text));
   const has = t => themes.includes(t);
-  const kind = TOWN.some(k => desc.includes(k)) ? "town" : has("roadsideQuirky") ? "roadside"
+  const townish = TOWN.some(k => desc.includes(k)) || /^[^.]*\b(is|was) an? (census-designated place|unincorporated community|town|city|village|borough|township|hamlet)\b/i.test(ex);
+  const kind = townish ? "town" : has("roadsideQuirky") ? "roadside"
     : (has("military") || has("indigenousHistory")) ? "historicSite" : (has("nature") || has("geology")) ? "natural"
     : (has("history") && !has("architecture")) ? "historicSite" : "landmark";
   const minAge = matchesAny(MATURE, pg.title+" "+ex) ? 13 : matchesAny(MODERATE, pg.title+" "+ex) ? 8 : 0;
-  return {id:`wiki-${pg.pageid}`, name:pg.title, pos:{lat:c.lat, lon:c.lon}, kind, themes: themes.length ? themes : ["history"],
-          minAge, summary: ex, priority: kind === "town" ? 1 : 2, source:"wikipedia", url: pg.fullurl, img: pg.thumbnail?.source};
+  return {id:`wiki-${pg.pageid}`, name: kind === "town" ? pg.title.replace(/,.*$/, "") : pg.title, pos:{lat:c.lat, lon:c.lon}, kind, themes: themes.length ? themes : ["history"],
+          minAge, summary: ex, desc: pg.description || "", pageid: pg.pageid, priority: kind === "town" ? 1 : 2, source:"wikipedia", url: pg.fullurl, img: pg.thumbnail?.source};
 }
+// ---------- Town facts: founded, named after, population, one notable fact ----------
+const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming","District of Columbia"];
+const spokenStates = new Set();
+// Drop ", United States", "(CDP)", and a state's name once it has already been said this trip.
+function tidyGeo(text){
+  let t = text.replace(/\s*\((CDP|census-designated place)\)/gi, "").replace(/,? United States(?= |\.|,|$)/g, "");
+  for (const st of STATES) {
+    const re = new RegExp(`,\\s*${st}(?=[\\s.,;)]|$)`, "g");
+    if (!re.test(t)) continue;
+    if (spokenStates.has(st)) t = t.replace(re, "");
+    else spokenStates.add(st);
+  }
+  return t.replace(/\s+([.,])/g, "$1").replace(/\s{2,}/g, " ").trim();
+}
+const BOILER = /census[- ]designated|\bCDP\b|unincorporated community|population (was|of)|as of the (\d{4} )?census|census of \d{4}|is located (in|at|on|along)|metropolitan|micropolitan|census bureau|total area|square (miles|kilomet)|\bkm2\b|zip code|time zone|area code|according to the|household|median income|racial makeup|per capita|is a (town|city|village|borough|township|hamlet|community) (in|located)|county seat of/i;
+const INTEREST = /\b1[5-9]\d\d\b|named (after|for)|founded|settled|established|incorporated|chartered|famous|known (for|as)|\bfirst\b|oldest|largest|home (of|to)|birthplace|battle|railroad|railway|\bmill\b|plantation|canal|tavern|historic|ferry|gold|coal|iron|tobacco|president|civil war|revolution|movie|film|capital|burn|fire|flood|invent|world/i;
+const STRONG = /famous|known (for|as)|\bfirst\b|oldest|largest|home (of|to)|birthplace|battle|war\b|president|movie|film|capital|burn|fire|flood|invent|world|gold|canal|ferry/i;
+const roundPop = n => n < 1000 ? Math.round(n/50)*50 : n < 10000 ? Math.round(n/100)*100 : n < 100000 ? Math.round(n/1000)*1000 : Math.round(n/10000)*10000;
+const splitSentences = t => (t.replace(/\s+/g, " ").match(/[^.!?]+(?:\b(?:St|Mt|Ft|Dr|Jr|Sr|Co|U\.S)\.[^.!?]+)*[.!?]+/g) || []).map(x => x.trim());
+function townFacts(p, full){
+  const text = `${p.summary} ${full || ""}`, name = p.name.replace(/,.*$/, "");
+  const popM = /population (?:was|of)\s+(?:about\s+)?([\d,]{2,})/i.exec(text);
+  const pop = popM ? Number(popM[1].replace(/,/g, "")) : null;
+  const yearM = /\b(founded|settled|established|incorporated|chartered|laid out|platted)\b[^.]{0,50}?\b(1[5-9]\d\d)\b/i.exec(text);
+  let named = /\bnamed (?:after|for|in honor of) ([^.;(]+)/i.exec(text)?.[1]?.split(/,? (?:who|which|and|because|a |the first)\b/)[0]?.trim();
+  if (named && (named.length > 70 || named.split(" ").length > 10)) named = null;
+  const pool = splitSentences(full || p.summary)
+    .filter(x => x.length < 240 && !BOILER.test(x) && INTEREST.test(x)
+      && !(yearM && x.includes(yearM[2])) && !(named && /named (after|for|in honor)/i.test(x)));
+  const notable = pool.find(x => STRONG.test(x)) || (yearM ? null : pool[0]);
+  if (!yearM && !named && !notable) return null;   // nothing worth interrupting the drive for
+  const adult = [], kid = [];
+  if (yearM) {
+    const verb = yearM[1].toLowerCase() === "laid out" || yearM[1].toLowerCase() === "platted" ? "laid out" : yearM[1].toLowerCase();
+    adult.push(`It was ${verb} in ${yearM[2]}.`);
+    const ago = new Date().getFullYear() - Number(yearM[2]);
+    kid.push(`It started in ${yearM[2]}, about ${Math.round(ago/10)*10} years ago!`);
+  }
+  if (named) { adult.push(`It's named after ${named}.`); kid.push(`It's named after ${named}.`); }
+  if (pop) {
+    const r = roundPop(pop).toLocaleString("en-US");
+    adult.push(`About ${r} people live here.`);
+    if (kid.length < 2) kid.push(pop < 2000 ? `Only about ${r} people live here. That's a small town!` : `About ${r} people live here.`);
+  }
+  if (notable) adult.push(notable);
+  if (notable && kid.length < 2) kid.push(firstSentence(notable));
+  return {adult: tidyGeo(adult.join(" ")), kid: tidyGeo(kid.join(" "))};
+}
+async function enrichTown(p){
+  if (p.facts !== undefined || p.enriching) return;
+  p.enriching = true;
+  try {
+    const q = new URLSearchParams({action:"query",format:"json",formatversion:"2",origin:"*",prop:"extracts",
+      explaintext:"1",exsectionformat:"plain",exchars:"4000",pageids:String(p.pageid)});
+    const j = await (await fetch(`https://en.wikipedia.org/w/api.php?${q}`)).json();
+    p.facts = townFacts(p, j.query?.pages?.[0]?.extract || "");
+  } catch { p.facts = townFacts(p, ""); }
+  p.enriching = false;
+}
+
 let fetchCenter = null, fetching = false, lastAttempt = 0;
 async function maybeFetch(s){
   if (!prefs.wiki || fetching || s.t - lastAttempt < 20000) return;
@@ -589,11 +657,12 @@ $("recenter").addEventListener("click", () => { follow = true; $("recenter").sty
 function renderNext(s){
   const dir = direction(s), items = [];
   for (const p of pois.values()) {
-    if (!allows(p) || engine.announced[p.id]) continue;
+    if (!allows(p) || engine.announced[p.id] || p.facts === null) continue;
     const r = relation(s.pos, p.pos, dir);
     if (dir != null) { if (r.along < 0 || r.along > 8000 || Math.abs(r.cross) > reachOf(p)) continue; }
     else if (r.d > 2000) continue;
     items.push({p, r}); prefetch(p);
+    if (p.kind === "town" && p.source === "wikipedia") enrichTown(p);
   }
   items.sort((a,b) => (a.p.source === "curated" ? 0 : 1) - (b.p.source === "curated" ? 0 : 1) || (a.r.along ?? a.r.d) - (b.r.along ?? b.r.d));
   const arrow = {left:"◀ ", right:"▶ ", ahead:"▲ ", around:"", behind:""};
@@ -652,7 +721,7 @@ async function keepAwake(){ try { if (navigator.wakeLock && active) wakeLock = a
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
 
 function startTrip(sim){
-  active = true; engine.announced = {}; engine.last = null; anchor = null;
+  active = true; engine.announced = {}; engine.last = null; engine.lastTown = null; anchor = null; spokenStates.clear();
   trip.m = 0; trip.prev = null; trip.start = sim ? Date.now() : Date.now();
   $("idle").hidden = true; $("err").hidden = true;
   // Speaking from the tap unlocks audio on iPhone for the rest of the trip.
