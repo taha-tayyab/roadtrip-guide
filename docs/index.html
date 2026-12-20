@@ -3,132 +3,258 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b1d20">
+<meta name="theme-color" content="#15171a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Roadtrip">
 <title>Roadtrip Guide</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <style>
-/* Night-drive palette in both themes: less glare in the car. */
-:root{color-scheme:dark;--bg:#1b1d20;--road:#2b2e33;--line:#4a4e55;--ink:#f3f3f0;--dim:#a9adb3;--sign:#ffc629;--signink:#16181a;--go:#2fbf71;--stop:#e5484d}
+/* Night-drive cockpit. Same palette in light and dark: it lives in a car. */
+:root{color-scheme:dark;--asphalt:#15171a;--panel:#1f2226;--line:#33373d;--ink:#f4f5f2;--dim:#9aa0a6;--sign:#0b6e4f;--sign2:#095a41;--needle:#ff5b35;--wiki:#d9dde3}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
-main{max-width:720px;margin:0 auto;padding:0 16px}
-header{display:flex;align-items:center;justify-content:space-between;padding:14px 0 8px}
-h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.01em}
-h2{font-size:18px;font-weight:800;margin:28px 0 10px}
-#status{font-size:14px;color:var(--dim);text-align:right}
-button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px}
-button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
-/* Road view */
-#roadview{position:relative;height:min(46vh,380px);background:var(--road);border-radius:18px;overflow:hidden;margin-top:4px}
-#roadview .lane{position:absolute;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;background:repeating-linear-gradient(var(--sign) 0 26px,transparent 26px 52px);opacity:.75}
-#roadview .edge{position:absolute;top:0;bottom:0;width:4px;background:var(--ink);opacity:.35}
-#roadview .edge.l{left:28%}#roadview .edge.r{right:28%}
-#car{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:34px}
-.pin{position:absolute;max-width:30%;font-size:13px;line-height:1.2;background:var(--ink);color:var(--signink);padding:6px 8px;border-radius:8px;font-weight:600;transform:translateY(-50%)}
-.pin small{display:block;font-weight:400;color:#555}
-.pin.l{left:6px}.pin.r{right:6px}.pin.a{left:50%;transform:translate(-50%,-50%);max-width:40%}
-#roadmsg{position:absolute;inset:auto 0 60px;text-align:center;color:var(--dim);font-size:14px;padding:0 20%}
-/* Current story: a road sign */
-#now{background:var(--sign);color:var(--signink);border-radius:18px;padding:18px;margin-top:14px}
-#now h3{margin:0 0 6px;font-size:24px;line-height:1.1;font-weight:800}
-#now p{margin:0;font-size:17px}
-#now .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-#now button{background:var(--signink);color:var(--sign);font-weight:600}
-#main{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-#go{flex:1 1 200px;font-size:20px;font-weight:800;min-height:60px;background:var(--go);color:#06210f}
-#go.on{background:var(--stop);color:#fff}
-#sim{flex:0 1 auto;background:var(--road);color:var(--ink)}
-#err{color:#ff9a9d;font-size:15px;margin:10px 0 0}
-/* Settings */
-fieldset{border:0;padding:0;margin:0 0 18px}
-legend{font-weight:800;margin-bottom:8px}
+html,body{height:100%;margin:0}
+body{background:var(--asphalt);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;border:0;border-radius:12px;min-height:44px;padding:10px 16px;cursor:pointer;background:var(--panel)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Top bar */
+.bar{display:flex;align-items:center;gap:10px;padding:8px 14px 4px}
+.bar h1{font-size:17px;font-weight:900;margin:0;white-space:nowrap}
+#place{flex:1;color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{width:44px;padding:0;display:grid;place-items:center;background:transparent}
+.icon svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+
+/* Cockpit */
+.cockpit{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);gap:12px;padding:4px 14px 10px;align-items:center}
+.gauge{position:relative;aspect-ratio:1/0.8;max-height:210px;justify-self:center;width:100%;container-type:inline-size}
+.gauge svg{width:100%;height:100%;display:block;overflow:visible}
+.gauge .read{position:absolute;left:0;right:0;top:44%;text-align:center;line-height:1}
+#speed{font-size:clamp(34px,32cqw,64px);font-weight:900;letter-spacing:-.02em}
+#unit{display:block;font-size:13px;color:var(--dim);margin-top:4px}
+#needle{transform-box:view-box;transform-origin:100px 108px;transition:transform .9s cubic-bezier(.3,.7,.3,1)}
+#arcfill{transition:stroke-dashoffset .9s cubic-bezier(.3,.7,.3,1)}
+.side{display:flex;flex-direction:column;gap:10px}
+.compass{position:relative;height:54px;background:var(--panel);border-radius:12px;overflow:hidden}
+#tape{position:absolute;top:0;left:0;height:100%;transition:transform .8s cubic-bezier(.3,.7,.3,1)}
+#tape i{position:absolute;bottom:0;width:2px;height:8px;background:var(--line)}
+#tape i.m{height:14px;background:var(--dim)}
+#tape b{position:absolute;top:8px;transform:translateX(-50%);font-size:15px;font-weight:800;color:var(--dim)}
+#tape b.c{color:var(--ink);font-size:17px}
+.compass .caret{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--needle)}
+.compass .caret::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--needle)}
+#hdg{position:absolute;right:6px;top:5px;font-size:12px;font-weight:700;color:var(--ink);background:var(--panel);padding:1px 6px;border-radius:6px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--panel);border-radius:12px;padding:6px 10px}
+.stat small{display:block;font-size:12px;color:var(--dim)}
+.stat b{font-size:20px;font-weight:800}
+
+/* Map */
+.mapwrap{position:relative;flex:1;min-height:200px;margin:0 10px;border-radius:18px;overflow:hidden;background:#0e1013}
+#map{position:absolute;inset:0;background:#0e1013}
+.leaflet-container{background:#0e1013;font:inherit}
+.leaflet-control-attribution{background:rgba(0,0,0,.5)!important;color:#888!important;font-size:10px}
+.leaflet-control-attribution a{color:#aaa!important}
+.car{width:34px;height:34px;filter:drop-shadow(0 0 8px rgba(255,91,53,.6))}
+.car svg{width:100%;height:100%;transition:transform .8s}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--sign);border:3px solid #fff;box-shadow:0 0 0 3px rgba(11,110,79,.35)}
+.dot.w{width:10px;height:10px;border-width:2px;background:var(--wiki);border-color:#0e1013;box-shadow:none}
+.dot.done{opacity:.35}
+
+/* Up next: little green highway signs */
+#next{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;overflow-x:auto;z-index:500;scrollbar-width:none}
+#next::-webkit-scrollbar{display:none}
+.nx{flex:none;background:var(--sign);border:2px solid #fff;border-radius:10px;padding:5px 10px;max-width:220px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.nx b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx span{font-size:12px;opacity:.9}
+.nx.w{background:#2a2e33}
+#recenter{position:absolute;right:10px;bottom:10px;z-index:500;display:none;background:rgba(31,34,38,.92)}
+
+/* Story card: an interstate sign */
+#story{position:absolute;left:10px;right:10px;bottom:10px;z-index:600;background:var(--sign);border-radius:16px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.5);transform:translateY(130%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#story.on{transform:none}
+#story .in{border:2.5px solid #fff;border-radius:12px;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;max-height:min(52vh,360px)}
+#photo{width:92px;height:92px;border-radius:10px;object-fit:cover;background:var(--sign2);display:block}
+#photo[hidden]{display:none}
+#story h2{margin:0;font-size:22px;line-height:1.1;font-weight:900}
+#story .meta{font-size:13px;opacity:.85;margin:2px 0 6px}
+#storyText{margin:0;font-size:16px;overflow-y:auto;max-height:min(30vh,200px)}
+#story .row{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#story .row button{background:rgba(0,0,0,.25);min-height:40px;padding:8px 14px;font-weight:700}
+#story .row a{color:#fff;font-size:14px;margin-left:auto}
+#prog{grid-column:1/-1;height:4px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:#fff;transition:width .3s linear}
+
+/* Idle panel */
+#idle{position:absolute;inset:0;z-index:700;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(21,23,26,.9),rgba(21,23,26,.97));padding:20px;text-align:center}
+#idle[hidden]{display:none}
+#idle h2{font-size:30px;line-height:1.05;margin:0 0 8px;font-weight:900}
+#idle p{margin:0 auto 16px;color:var(--dim);max-width:34ch}
+#who{display:inline-block;margin-bottom:16px;background:var(--panel);border-radius:999px;padding:6px 14px;font-size:14px}
+
+/* Bottom controls */
+.controls{display:flex;gap:10px;padding:10px 10px 12px}
+#go{flex:1;font-size:19px;font-weight:900;min-height:56px;background:var(--sign);border:2px solid #fff}
+#go.on{background:#3a1f1a;border-color:var(--needle);color:#ffd7cc}
+#sim{min-height:56px}
+
+/* Sheets */
+.sheet{position:fixed;inset:0;z-index:1000;background:var(--asphalt);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet[hidden]{display:none}
+.sheet header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-12px;background:var(--asphalt);padding:8px 0;z-index:1}
+.sheet h2{margin:0;font-size:24px;font-weight:900}
+.sheet .wrap{max-width:640px;margin:0 auto}
+fieldset{border:0;padding:0;margin:0 0 20px}
+legend{font-weight:800;margin-bottom:8px;font-size:17px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips button{background:var(--road);color:var(--ink);font-size:15px;padding:8px 14px}
-.chips button[aria-pressed=true]{background:var(--sign);color:var(--signink);font-weight:600}
-label.range{display:block;margin-bottom:12px}
+.chips button{font-size:15px;padding:8px 14px}
+.chips button[aria-pressed=true]{background:var(--sign);box-shadow:inset 0 0 0 2px #fff;font-weight:700}
+.note{font-size:14px;color:var(--dim);margin:8px 0 0}
+label.range{display:block;margin-bottom:14px}
 input[type=range]{width:100%;accent-color:var(--sign);height:32px}
-.note{font-size:14px;color:var(--dim)}
-details{background:var(--road);border-radius:14px;padding:4px 16px;margin-top:22px}
-summary{font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center;cursor:pointer}
-details[open]{padding-bottom:16px}
-#log article{border-top:1px solid var(--line);padding:12px 0}
-#log h4{margin:0;font-size:16px}
+select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px}
+.voicerow{display:flex;gap:8px;margin-top:8px}.voicerow select{flex:1}
+#log article{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
+#log img{width:64px;height:64px;border-radius:8px;object-fit:cover}
+#log h3{margin:0;font-size:17px}
 #log time{color:var(--dim);font-size:13px;margin-left:6px;font-weight:400}
 #log p{margin:4px 0 0;font-size:15px;color:var(--dim)}
-#log a{color:var(--sign)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#log a{color:#7fd6b2}
+#err{position:absolute;left:10px;right:10px;top:56px;z-index:650;background:#3a1f1a;color:#ffd7cc;border-radius:12px;padding:10px 12px;font-size:14px}
+#err[hidden]{display:none}
+
+/* Landscape: instruments left, map right */
+@media (orientation:landscape) and (min-width:700px){
+  body{display:grid;grid-template-columns:minmax(360px,46%) 1fr;grid-template-rows:auto 1fr auto}
+  .bar{grid-column:1}
+  .cockpit{grid-column:1;grid-row:2;align-content:center}
+  .gauge{max-height:min(190px,45vh)}
+  #story .in{max-height:none}
+  #storyText{max-height:22vh}
+  .controls{grid-column:1;grid-row:3}
+  .mapwrap{grid-column:2;grid-row:1/4;margin:10px 10px 10px 0}
+}
+@media (max-height:640px) and (orientation:portrait){.gauge{max-height:150px}.stat b{font-size:17px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<main>
-  <header>
+  <div class="bar">
     <h1>Roadtrip Guide</h1>
-    <div id="status">Not started</div>
-  </header>
+    <div id="place">Ready when you are</div>
+    <button class="icon" id="openLog" aria-label="Trip log"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button class="icon" id="openSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  </div>
 
-  <section id="roadview" aria-label="Places coming up">
-    <div class="edge l"></div><div class="lane"></div><div class="edge r"></div>
-    <div id="pins"></div>
-    <div id="roadmsg">Start a trip and places will appear on the road as you approach them.</div>
-    <svg id="car" viewBox="0 0 34 56" aria-hidden="true"><rect x="3" y="2" width="28" height="52" rx="9" fill="#2fbf71"/><rect x="7" y="12" width="20" height="11" rx="3" fill="#0d3b22"/><rect x="7" y="36" width="20" height="8" rx="3" fill="#0d3b22"/></svg>
-  </section>
-
-  <section id="now" hidden aria-live="polite">
-    <h3 id="nowTitle"></h3>
-    <p id="nowText"></p>
-    <div class="row">
-      <button id="replay">Replay</button>
-      <button id="skip">Skip</button>
+  <section class="cockpit" aria-label="Instruments">
+    <div class="gauge">
+      <svg viewBox="0 0 200 165" aria-hidden="true">
+        <path d="M30.7 148 A80 80 0 1 1 169.3 148" fill="none" stroke="#33373d" stroke-width="10" stroke-linecap="round"/>
+        <path id="arcfill" d="M30.7 148 A80 80 0 1 1 169.3 148" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-dasharray="335.1" stroke-dashoffset="335.1"/>
+        <g id="ticks"></g>
+        <g id="needle"><path d="M146 104.5 L180 108 L146 111.5 Z" fill="#ff5b35"/></g>
+      </svg>
+      <div class="read"><span id="speed" class="num">0</span><span id="unit">mph</span></div>
+    </div>
+    <div class="side">
+      <div class="compass" aria-label="Heading"><div id="tape"></div><div class="caret"></div><span id="hdg" class="num">–</span></div>
+      <div class="stats">
+        <div class="stat"><small>Trip</small><b id="trip" class="num">0.0</b></div>
+        <div class="stat"><small>Driving</small><b id="time" class="num">0:00</b></div>
+        <div class="stat"><small>Elevation</small><b id="elev" class="num">–</b></div>
+        <div class="stat"><small>Stories</small><b id="count" class="num">0</b></div>
+      </div>
     </div>
   </section>
 
-  <div id="main">
+  <section class="mapwrap" aria-label="Map">
+    <div id="map"></div>
+    <div id="next" aria-label="Coming up"></div>
+    <p id="err" hidden></p>
+    <button id="recenter">Recenter</button>
+    <article id="story" aria-live="polite">
+      <div class="in">
+        <img id="photo" alt="" hidden>
+        <div>
+          <h2 id="storyTitle"></h2>
+          <div class="meta" id="storyMeta"></div>
+          <p id="storyText"></p>
+        </div>
+        <div id="prog"><i></i></div>
+        <div class="row">
+          <button id="replay">Replay</button>
+          <button id="skip">Skip</button>
+          <a id="more" href="#" target="_blank" rel="noopener" hidden>Read more</a>
+        </div>
+      </div>
+    </article>
+    <div id="idle">
+      <div>
+        <h2>Your car's tour guide</h2>
+        <p>Landmarks, history and nature, told as you pass them. Keep this page open with the screen on.</p>
+        <button id="who"></button>
+      </div>
+    </div>
+  </section>
+
+  <div class="controls">
     <button id="go">Start trip</button>
     <button id="sim">Test drive</button>
   </div>
-  <p id="err" hidden></p>
-  <p class="note">Keep this page open with the screen on. Safari stops talking if you switch apps or lock the phone.</p>
 
-  <details id="settings" open>
-    <summary>Who's listening, and what about</summary>
-    <fieldset><legend>Youngest listener</legend><div class="chips" id="ages"></div>
-      <p class="note">Stories are picked and worded for the youngest person in the car.</p></fieldset>
-    <fieldset><legend>Themes</legend><div class="chips" id="themes"></div></fieldset>
-    <fieldset><legend>How often</legend><div class="chips" id="freqs"></div></fieldset>
-    <label class="range">Heads-up: about <b id="leadVal"></b> seconds before passing
-      <input type="range" id="lead" min="15" max="90" step="5"></label>
-    <label class="range">Speaking speed
-      <input type="range" id="rate" min="0.7" max="1.3" step="0.05"></label>
-    <fieldset><legend>Distances</legend><div class="chips" id="units"></div></fieldset>
-    <fieldset><legend>Sources</legend><div class="chips" id="sources"></div>
-      <p class="note">Hand-picked stories are always on. Wikipedia covers everywhere, but its age filtering is only keyword rules.</p></fieldset>
-  </details>
+  <div class="sheet" id="settings" hidden>
+    <div class="wrap">
+      <header><h2>Settings</h2><button id="closeSettings">Done</button></header>
+      <fieldset><legend>Youngest listener</legend><div class="chips" id="ages"></div>
+        <p class="note">Stories are picked and worded for the youngest person in the car.</p></fieldset>
+      <fieldset><legend>Themes</legend><div class="chips" id="themes"></div></fieldset>
+      <fieldset><legend>How often</legend><div class="chips" id="freqs"></div></fieldset>
+      <label class="range">Heads-up: about <b id="leadVal"></b> seconds before passing
+        <input type="range" id="lead" min="15" max="90" step="5"></label>
+      <fieldset><legend>Narrator</legend><div class="chips" id="voiceMode"></div>
+        <p class="note" id="voiceNote"></p>
+        <div class="voicerow"><select id="voicePick" aria-label="Phone voice"></select><button id="previewVoice">Preview</button></div>
+        <p class="note">For Wikipedia stories (and everything, if you pick Phone voice), the page uses a voice installed on your phone. Better ones are free: open the iPhone Settings app › Accessibility › Spoken Content (Read & Speak on newer iOS) › Voices › English, download one marked Premium or Enhanced, such as Ava or Zoe, then reload this page and pick it here.</p>
+      </fieldset>
+      <label class="range">Speaking speed (phone voice)
+        <input type="range" id="rate" min="0.7" max="1.3" step="0.05"></label>
+      <fieldset><legend>Distances</legend><div class="chips" id="units"></div></fieldset>
+      <fieldset><legend>Sources</legend><div class="chips" id="sources"></div>
+        <p class="note">Hand-written stories are always on. Wikipedia covers everywhere, but its age filtering is only keyword rules.</p></fieldset>
+    </div>
+  </div>
 
-  <h2>Heard on this trip</h2>
-  <div id="log"><p class="note">Nothing yet.</p></div>
-</main>
+  <div class="sheet" id="logsheet" hidden>
+    <div class="wrap">
+      <header><h2>Heard on this trip</h2><button id="closeLog">Done</button></header>
+      <div id="log"><p class="note">Nothing yet.</p></div>
+    </div>
+  </div>
 
+<script src="vendor/leaflet.js"></script>
 <script>
 {
-// ---------- Data ----------
-const CURATED = [{"id": "lexington-battle-green", "name": "Lexington Battle Green", "coordinate": {"latitude": 42.4494, "longitude": -71.2306}, "kind": "historicSite", "themes": ["history", "military"], "minAge": 0, "year": 1775, "summary": "On April 19, 1775, about 77 local militiamen under Captain John Parker gathered here as British regulars marched toward Concord. A shot rang out, and to this day no one knows who fired first. Eight colonists were killed. These were the opening shots of the American Revolutionary War.", "kidSummary": "Way back in 1775, this grassy park is where the very first shots of the American Revolution were fired. That's the war that turned thirteen colonies into the United States!", "reachMeters": 1200, "priority": 5, "source": "curated"}, {"id": "paul-revere-capture-site", "name": "the Paul Revere Capture Site", "coordinate": {"latitude": 42.4509, "longitude": -71.2826}, "kind": "historicSite", "themes": ["history"], "minAge": 0, "year": 1775, "summary": "In the early hours of April 19, 1775, a British patrol stopped Paul Revere, William Dawes, and Dr. Samuel Prescott on this road. Prescott jumped his horse over a wall and got away to warn Concord. Revere was held for a while, then let go — but the soldiers kept his horse.", "kidSummary": "Paul Revere rode through the night to warn everyone that British soldiers were coming. Right around here he got caught! His friend Dr. Prescott escaped and finished the ride. Revere had to walk home, because the soldiers kept his horse.", "reachMeters": 800, "priority": 4, "source": "curated"}, {"id": "orchard-house", "name": "Orchard House", "coordinate": {"latitude": 42.4586, "longitude": -71.3375}, "kind": "landmark", "themes": ["artsAndLiterature", "architecture", "history"], "minAge": 0, "year": 1868, "summary": "This brown clapboard house was the Alcott family home. In 1868, at a small desk her father built between two windows, Louisa May Alcott wrote Little Women, a novel based on her own life with her three sisters.", "kidSummary": "In this house, a writer named Louisa May Alcott wrote a famous book called Little Women, all about growing up with her three sisters.", "reachMeters": 300, "priority": 3, "source": "curated"}, {"id": "walden-pond", "name": "Walden Pond", "coordinate": {"latitude": 42.439, "longitude": -71.3381}, "kind": "natural", "themes": ["nature", "artsAndLiterature", "geology"], "minAge": 0, "year": 1845, "summary": "From 1845 to 1847, Henry David Thoreau lived in a one-room cabin he built near the shore of this pond, to see how simply a person could live. His book Walden came out in 1854. The pond is a kettle hole, left behind when a chunk of glacier ice melted at the end of the last ice age.", "kidSummary": "A writer named Henry David Thoreau built a tiny cabin by this pond and lived in the woods for two years. And the pond itself was made by a giant chunk of melting glacier ice, thousands of years ago!", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "old-north-bridge", "name": "the Old North Bridge", "coordinate": {"latitude": 42.4688, "longitude": -71.3511}, "kind": "landmark", "themes": ["history", "military", "artsAndLiterature"], "minAge": 0, "year": 1775, "summary": "On April 19, 1775, colonial militia met British troops at this bridge, and for the first time they were ordered to fire back. Ralph Waldo Emerson later called it the shot heard round the world, in his 1837 Concord Hymn. The Minute Man statue by the bridge is by Daniel Chester French, who later sculpted the Lincoln Memorial's Abraham Lincoln. Today's bridge is a replica.", "kidSummary": "At this wooden bridge in 1775, farmers and shopkeepers stood up to the British army. A poet later called it the shot heard round the world. Look for the statue of a farmer holding a musket and a plow!", "reachMeters": 500, "priority": 5, "source": "curated"}, {"id": "bunker-hill-monument", "name": "the Bunker Hill Monument", "coordinate": {"latitude": 42.3763, "longitude": -71.0608}, "kind": "landmark", "themes": ["history", "military", "architecture"], "minAge": 0, "year": 1775, "summary": "That 221-foot granite obelisk marks the Battle of Bunker Hill, fought on June 17, 1775 — mostly on Breed's Hill, where the monument actually stands. The British took the hill, but only after two failed charges and heavy losses. The monument was finished in 1843, and you can still climb its 294 steps.", "kidSummary": "See that tall stone tower? It's the Bunker Hill Monument, and it has 294 steps you can climb to the top! It marks a big battle from 1775. Fun fact: the battle was really fought on Breed's Hill, right next door.", "reachMeters": 2000, "priority": 5, "source": "curated"}, {"id": "reston-lake-anne", "name": "Reston", "coordinate": {"latitude": 38.969, "longitude": -77.3402}, "kind": "town", "themes": ["history", "architecture"], "minAge": 0, "summary": "Reston was planned from scratch in 1964 by Robert E. Simon, and its name comes from his initials, R-E-S, plus 'ton'. He wanted a town where people could live, work and play without needing to drive everywhere, so it's laced with walking paths and lakes.", "kidSummary": "Fun fact: this town is named after the man who built it. His initials were R-E-S, so he called it Reston!", "reachMeters": 3000, "priority": 3, "source": "curated"}, {"id": "udvar-hazy", "name": "the Udvar-Hazy Air and Space Center", "coordinate": {"latitude": 38.911, "longitude": -77.4442}, "kind": "landmark", "themes": ["science", "history"], "minAge": 0, "summary": "That giant hangar holds the Smithsonian's biggest aircraft, including the Space Shuttle Discovery, which flew 39 missions, and the SR-71 Blackbird, the fastest jet-powered airplane ever built.", "kidSummary": "Inside that giant building is a real space shuttle that went to space 39 times, and the fastest jet airplane ever made!", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "dulles-terminal", "name": "Dulles Airport", "coordinate": {"latitude": 38.9531, "longitude": -77.4565}, "kind": "landmark", "themes": ["architecture", "science"], "minAge": 0, "summary": "Dulles opened in 1962. Architect Eero Saarinen gave the main terminal its swooping roof, which hangs between tall concrete columns like a giant hammock. Some gates are still reached by 'mobile lounges', big buses on stilts that people nicknamed moon buggies.", "kidSummary": "The airport roof swoops like a giant hammock. And some people ride to their planes in huge buses on stilts called moon buggies!", "reachMeters": 2000, "priority": 3, "source": "curated"}, {"id": "falls-church", "name": "the Falls Church", "coordinate": {"latitude": 38.8823, "longitude": -77.171}, "kind": "landmark", "themes": ["history", "architecture"], "minAge": 0, "summary": "The city is named after this church. The brick building went up in 1769, and George Washington served on the vestry, the board of leaders, for its parish. During the Civil War, Union soldiers used it as a hospital and a stable.", "kidSummary": "This whole city is named after this old brick church. It's been here since before America was a country!", "reachMeters": 800, "priority": 3, "source": "curated"}, {"id": "iwo-jima-memorial", "name": "the Marine Corps War Memorial", "coordinate": {"latitude": 38.8904, "longitude": -77.0697}, "kind": "landmark", "themes": ["history", "military", "architecture"], "minAge": 0, "summary": "This huge bronze sculpture shows six Marines raising the American flag on the island of Iwo Jima in February 1945, copied from one of the most famous photographs ever taken. It was dedicated in 1954.", "kidSummary": "Look for a giant statue of soldiers pushing a flagpole up together. It's copied from a very famous photo.", "reachMeters": 800, "priority": 3, "source": "curated"}, {"id": "pentagon", "name": "the Pentagon", "coordinate": {"latitude": 38.8719, "longitude": -77.0563}, "kind": "landmark", "themes": ["architecture", "military"], "minAge": 0, "summary": "The Pentagon, finished in 1943, is the headquarters of the US Department of Defense and one of the largest office buildings in the world. It has five sides, five floors above ground, and about 17 miles of hallways.", "kidSummary": "This huge building has five sides, just like its name, the Pentagon. It has about 17 miles of hallways inside!", "reachMeters": 1500, "priority": 3, "source": "curated"}, {"id": "washington-monument", "name": "the Washington Monument", "coordinate": {"latitude": 38.8895, "longitude": -77.0353}, "kind": "landmark", "themes": ["history", "architecture"], "minAge": 0, "summary": "At 555 feet, the Washington Monument is the tallest stone obelisk in the world. Look about a third of the way up: the marble changes color. Construction stopped in 1854 and didn't really get going again for more than 20 years, and the new stone came from a different quarry.", "kidSummary": "See the tall white pointy tower? Look closely and you'll see it changes color partway up. They stopped building it for more than 20 years, and the new stones were a different color!", "reachMeters": 4000, "priority": 5, "source": "curated"}, {"id": "us-capitol", "name": "the US Capitol", "coordinate": {"latitude": 38.8899, "longitude": -77.0091}, "kind": "landmark", "themes": ["history", "architecture"], "minAge": 0, "summary": "The big white dome is the US Capitol, where Congress meets to make the nation's laws. The bronze figure on top of the dome is the Statue of Freedom, and she's almost 20 feet tall.", "kidSummary": "That big white dome is the Capitol, where leaders make the country's rules. There's a statue on top called Freedom!", "reachMeters": 4000, "priority": 5, "source": "curated"}, {"id": "potomac-legion-bridge", "name": "the Potomac River", "coordinate": {"latitude": 38.9697, "longitude": -77.1786}, "kind": "crossing", "themes": ["nature", "geology"], "minAge": 0, "summary": "We're crossing the Potomac on the American Legion Bridge. Just upstream, the river crashes through the rocky gorge at Great Falls. From here it flows past Washington, DC, and ends in the Chesapeake Bay, about 400 miles from where it starts in the mountains.", "kidSummary": "This same river flows right past Washington, DC, and all the way to the Chesapeake Bay.", "reachMeters": 2000, "priority": 4, "source": "curated"}, {"id": "clara-barton-glen-echo", "name": "the Clara Barton House", "coordinate": {"latitude": 38.9667, "longitude": -77.1405}, "kind": "historicSite", "themes": ["history", "science"], "minAge": 0, "summary": "Clara Barton, a nurse who cared for soldiers in the Civil War, founded the American Red Cross in 1881. She lived and worked in a house in Glen Echo, just off the parkway, until she died in 1912. Next door, Glen Echo Park still runs a hand-carved carousel from 1921.", "kidSummary": "Near here lived Clara Barton, a brave nurse who started the Red Cross, the group that helps people after storms and fires.", "reachMeters": 1500, "priority": 3, "source": "curated"}, {"id": "dc-temple", "name": "the Washington DC Temple", "coordinate": {"latitude": 39.0123, "longitude": -77.0671}, "kind": "landmark", "themes": ["architecture", "roadsideQuirky"], "minAge": 0, "summary": "Those white marble walls and gold spires belong to a temple of the Church of Jesus Christ of Latter-day Saints, finished in 1974. It looks so much like the Emerald City that someone once painted 'Surrender Dorothy' on a Beltway bridge nearby, a joke drivers still tell.", "kidSummary": "Look for a white building with tall gold spires! It looks so much like the Emerald City from The Wizard of Oz that someone once painted 'Surrender Dorothy' on a bridge here as a joke.", "reachMeters": 1200, "priority": 4, "source": "curated"}, {"id": "nih-bethesda", "name": "the National Institutes of Health", "coordinate": {"latitude": 39.0, "longitude": -77.1032}, "kind": "landmark", "themes": ["science"], "minAge": 0, "summary": "The NIH campus in Bethesda is the heart of the country's medical research, where scientists study everything from cancer to the common cold. Its Clinical Center is the largest hospital in the world dedicated entirely to research.", "kidSummary": "Scientists here work on finding new medicines to help sick people get better.", "reachMeters": 1500, "priority": 2, "source": "curated"}, {"id": "goddard", "name": "NASA's Goddard Space Flight Center", "coordinate": {"latitude": 38.9958, "longitude": -76.8523}, "kind": "historicSite", "themes": ["science", "history"], "minAge": 0, "summary": "Just off the Beltway is NASA Goddard, opened in 1959 and named for Robert Goddard, who launched the first liquid-fueled rocket in 1926. Teams here help run space telescopes like Hubble and James Webb, and they built many of the satellites that watch Earth's weather.", "kidSummary": "Near here is a NASA center where scientists help fly giant space telescopes that take pictures of faraway stars and galaxies!", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "takoma-park", "name": "Takoma Park", "coordinate": {"latitude": 38.9779, "longitude": -77.0075}, "kind": "town", "themes": ["history"], "minAge": 0, "summary": "Takoma Park, founded in 1883, sits right on the DC line. In 2013 it became the first city in the country to let 16-year-olds vote in city elections.", "kidSummary": "In this town, kids as young as 16 can vote in town elections. It was the first place in the whole country to do that!", "reachMeters": 2500, "priority": 2, "source": "curated"}, {"id": "fitzgerald-grave", "name": "St. Mary's Church in Rockville", "coordinate": {"latitude": 39.0851, "longitude": -77.1456}, "kind": "historicSite", "themes": ["artsAndLiterature", "history"], "minAge": 8, "summary": "F. Scott Fitzgerald, author of The Great Gatsby, is buried in this churchyard with his wife Zelda. The book's last line is carved on their gravestone: 'So we beat on, boats against the current, borne back ceaselessly into the past.'", "kidSummary": "A famous writer named F. Scott Fitzgerald is buried at this little church.", "reachMeters": 800, "priority": 2, "source": "curated"}, {"id": "baltimore-stadiums", "name": "Camden Yards", "coordinate": {"latitude": 39.278, "longitude": -76.6227}, "kind": "landmark", "themes": ["sportsAndRecreation", "artsAndLiterature"], "minAge": 0, "summary": "Those two stadiums are home to the Ravens and the Orioles. The Ravens are named after Edgar Allan Poe's poem The Raven; Poe died in Baltimore in 1849 and is buried a few blocks away. Oriole Park opened in 1992 next to an old brick warehouse that's part of the stadium.", "kidSummary": "There are two big stadiums here! One is for the Ravens football team, named after a spooky poem by a writer who lived in Baltimore.", "reachMeters": 1500, "priority": 3, "source": "curated"}, {"id": "fort-mchenry", "name": "Fort McHenry", "coordinate": {"latitude": 39.2633, "longitude": -76.5797}, "kind": "historicSite", "themes": ["history", "military", "music"], "minAge": 0, "summary": "Near here, in September 1814, British ships bombarded Fort McHenry for 25 hours. At dawn, Francis Scott Key saw an enormous American flag, sewn by Mary Pickersgill, still flying over the fort. He wrote a poem about it that became our national anthem, The Star-Spangled Banner. On I-95, we drive through a tunnel under the harbor, right next to the fort.", "kidSummary": "In 1814, a man named Francis Scott Key watched a battle here all night long. In the morning, the giant flag was still flying, so he wrote a poem about it. That poem became The Star-Spangled Banner, the song we sing at ball games! And guess what? The highway goes through a tunnel UNDER the water right here.", "reachMeters": 2500, "priority": 5, "source": "curated"}, {"id": "susquehanna", "name": "the Susquehanna River", "coordinate": {"latitude": 39.58, "longitude": -76.0855}, "kind": "crossing", "themes": ["nature", "geology"], "minAge": 0, "summary": "The Susquehanna runs about 444 miles from upstate New York, making it the longest river on the East Coast. Right here, at Havre de Grace, it pours into the Chesapeake Bay and supplies about half of the bay's fresh water.", "kidSummary": "This big river starts all the way up in New York and ends right here, where it flows into the Chesapeake Bay. It's the longest river on this whole side of the country!", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "delaware-line", "name": "Delaware", "coordinate": {"latitude": 39.6387, "longitude": -75.7887}, "kind": "crossing", "themes": ["history"], "minAge": 0, "summary": "Delaware calls itself the First State: on December 7, 1787, it was the first to approve the US Constitution. The border we're crossing was surveyed in the 1760s by Charles Mason and Jeremiah Dixon, the same pair behind the famous Mason-Dixon Line.", "kidSummary": "It was the very first state in the United States, way back in 1787.", "reachMeters": 3000, "priority": 4, "source": "curated"}, {"id": "pennsylvania-line", "name": "Pennsylvania", "coordinate": {"latitude": 39.8113, "longitude": -75.4485}, "kind": "crossing", "themes": ["history", "geology"], "minAge": 0, "summary": "Pennsylvania means Penn's Woods, named for the father of William Penn. Fun map fact: Delaware's top border, which we're crossing, is part of a circle drawn twelve miles around the old courthouse in New Castle. It's one of the only round state borders in the country.", "kidSummary": "The border here is part of a giant circle that was drawn on the map hundreds of years ago.", "reachMeters": 3000, "priority": 4, "source": "curated"}, {"id": "delaware-memorial-bridge", "name": "the Delaware Memorial Bridge", "coordinate": {"latitude": 39.6893, "longitude": -75.5185}, "kind": "crossing", "themes": ["architecture", "science"], "minAge": 0, "summary": "These twin suspension bridges cross the Delaware River between Delaware and New Jersey. The first opened in 1951 and its twin in 1968, making them among the longest twin suspension bridges in the world. They're dedicated to soldiers from both states who died in World War II and later wars.", "kidSummary": "Look, two giant bridges side by side, like twins! We're crossing the Delaware River from one state into another.", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "phl-airport", "name": "Philadelphia International Airport", "coordinate": {"latitude": 39.8744, "longitude": -75.2424}, "kind": "landmark", "themes": ["science"], "minAge": 0, "summary": "I-95 runs right along the runways here, so watch for jets taking off and landing just beside the highway.", "kidSummary": "Watch out the window for airplanes taking off right next to the highway!", "reachMeters": 1500, "priority": 2, "source": "curated"}, {"id": "philly-city-hall", "name": "Philadelphia City Hall", "coordinate": {"latitude": 39.9524, "longitude": -75.1636}, "kind": "landmark", "themes": ["architecture", "history", "roadsideQuirky"], "minAge": 0, "summary": "When it was finished in 1901, City Hall was the tallest building in the world. On top stands a 37-foot bronze statue of William Penn. For decades no building was allowed to rise above his hat, until One Liberty Place broke the rule in 1987. Fans blamed the 'Curse of Billy Penn' for the city's sports losses, until a little Penn statue was placed on top of the new tallest tower and the Phillies won the 2008 World Series.", "kidSummary": "Look for the statue on top of City Hall's tower. That's William Penn, who started Philadelphia, and he's as tall as a three-story house! People once thought he put a curse on the sports teams when a taller building went up.", "reachMeters": 1500, "priority": 5, "source": "curated"}, {"id": "independence-hall", "name": "Independence Hall", "coordinate": {"latitude": 39.9489, "longitude": -75.15}, "kind": "historicSite", "themes": ["history", "architecture"], "minAge": 0, "summary": "Inside this brick building, the Declaration of Independence was signed in 1776 and the US Constitution was written in 1787. Across the street hangs the Liberty Bell. It was first cast in 1752 and cracked the first time it was rung. It was melted down and recast, and the famous crack we see today showed up much later, in the 1840s.", "kidSummary": "This is where America's founders signed the Declaration of Independence. Across the street is the Liberty Bell with its famous crack!", "reachMeters": 1200, "priority": 5, "source": "curated"}, {"id": "ben-franklin-bridge", "name": "the Ben Franklin Bridge", "coordinate": {"latitude": 39.9531, "longitude": -75.134}, "kind": "landmark", "themes": ["architecture", "science"], "minAge": 0, "summary": "When the Ben Franklin Bridge opened in 1926, it had the longest suspension span in the world. It connects Philadelphia to Camden, New Jersey, across the Delaware River.", "kidSummary": "That big blue bridge was once the longest bridge of its kind in the whole world!", "reachMeters": 1500, "priority": 3, "source": "curated"}, {"id": "rocky-steps", "name": "the Philadelphia Museum of Art", "coordinate": {"latitude": 39.9656, "longitude": -75.181}, "kind": "landmark", "themes": ["artsAndLiterature", "sportsAndRecreation", "roadsideQuirky"], "minAge": 0, "summary": "This museum holds one of the largest art collections in the country, but its 72 front steps are just as famous. Rocky Balboa ran up them in the 1976 movie Rocky, and visitors still race to the top and throw their arms up.", "kidSummary": "People love racing up the big steps of this museum and cheering at the top, just like a movie hero named Rocky. Want to try it?", "reachMeters": 800, "priority": 3, "source": "curated"}, {"id": "maryland-state-house", "name": "the Maryland State House", "coordinate": {"latitude": 38.9787, "longitude": -76.491}, "kind": "landmark", "themes": ["history", "architecture"], "minAge": 0, "summary": "This is the oldest state capitol still used by its lawmakers, and for a while it was the capitol of the whole country. On December 23, 1783, George Washington came here and resigned as commander of the army, handing power back to the people instead of making himself king. People say its wooden dome is the largest in the country built without nails.", "kidSummary": "In this building, on December 23rd long ago, George Washington said he was done being the army's leader. He could have tried to be king, but he went home to his farm instead. And people say the big wooden dome on top was built without any nails!", "reachMeters": 1200, "priority": 5, "source": "curated"}, {"id": "naval-academy", "name": "the US Naval Academy", "coordinate": {"latitude": 38.983, "longitude": -76.484}, "kind": "landmark", "themes": ["history", "military", "architecture"], "minAge": 0, "summary": "Since 1845, the Naval Academy has trained officers for the Navy and Marine Corps. Its students are called midshipmen, and the big copper dome belongs to the academy's chapel.", "kidSummary": "This is a college where students learn to be leaders in the Navy. The students are called midshipmen!", "reachMeters": 1200, "priority": 4, "source": "curated"}, {"id": "trenton-battle", "name": "the Battle of Trenton", "coordinate": {"latitude": 40.2234, "longitude": -74.7643}, "kind": "historicSite", "themes": ["history", "military"], "minAge": 0, "summary": "Off to the side is Trenton. On the freezing night of Christmas 1776, George Washington led his army across the icy Delaware River and surprised the Hessian soldiers here at dawn on December 26. A week later, on January 3, 1777, he won again at Princeton. Those two wins kept the American Revolution alive.", "kidSummary": "Not far from here, on Christmas night in 1776, George Washington and his soldiers rowed across an icy river in the dark and surprised the other army in the morning. That brave trip helped America win its freedom!", "reachMeters": 14000, "priority": 5, "source": "curated"}, {"id": "metlife-stadium", "name": "MetLife Stadium", "coordinate": {"latitude": 40.8135, "longitude": -74.0745}, "kind": "landmark", "themes": ["sportsAndRecreation"], "minAge": 0, "summary": "Two NFL teams, the Giants and the Jets, share this stadium in the Meadowlands. It hosted the Super Bowl in 2014, and this past summer it hosted the final of the 2026 World Cup.", "kidSummary": "Two football teams, the Giants and the Jets, both play in that giant stadium. And this summer the biggest soccer game in the world, the World Cup final, was played right there!", "reachMeters": 2500, "priority": 3, "source": "curated"}, {"id": "empire-state", "name": "the Empire State Building", "coordinate": {"latitude": 40.7484, "longitude": -73.9857}, "kind": "landmark", "themes": ["architecture", "history"], "minAge": 0, "summary": "Look across the river at the New York skyline. The Empire State Building, finished in 1931, took only about 13 months to build. It has 102 floors and was the world's tallest building for nearly 40 years.", "kidSummary": "Look for the New York City skyline! The Empire State Building has 102 floors, and they built it in just over one year.", "reachMeters": 9000, "priority": 5, "source": "curated"}, {"id": "one-wtc", "name": "One World Trade Center", "coordinate": {"latitude": 40.713, "longitude": -74.0132}, "kind": "landmark", "themes": ["architecture", "history"], "minAge": 0, "summary": "The tallest tower downtown is One World Trade Center. At 1,776 feet, a nod to the year of the Declaration of Independence, it's the tallest building in the Western Hemisphere. It opened in 2014, rising beside the memorial to the people lost on September 11, 2001.", "kidSummary": "That super tall, pointy, glassy tower is the tallest building in the whole country. It's 1,776 feet tall, just like the year 1776, when America was born!", "reachMeters": 10000, "priority": 4, "source": "curated"}, {"id": "statue-of-liberty", "name": "the Statue of Liberty", "coordinate": {"latitude": 40.6892, "longitude": -74.0445}, "kind": "landmark", "themes": ["history", "architecture"], "minAge": 0, "summary": "France gave the Statue of Liberty to the United States in 1886 as a symbol of freedom and friendship. She's made of thin copper sheets over an iron frame designed by Gustave Eiffel, the same engineer who built the Eiffel Tower. Copper slowly turns green outdoors, and that's why she's green and not shiny brown.", "kidSummary": "Look for a green lady holding up a torch! She's made of copper, just like a penny, and copper turns green when it's outside for a long time.", "reachMeters": 5000, "priority": 5, "source": "curated"}, {"id": "newark-airport", "name": "Newark Airport", "coordinate": {"latitude": 40.6895, "longitude": -74.1745}, "kind": "landmark", "themes": ["science"], "minAge": 0, "summary": "The Turnpike runs right beside Newark Liberty Airport. Opened in 1928, it was the first major airport in the New York area.", "kidSummary": "Airplane alert! Look for planes landing and taking off right next to the road.", "reachMeters": 2000, "priority": 2, "source": "curated"}, {"id": "edison-lab-west-orange", "name": "Thomas Edison's laboratory", "coordinate": {"latitude": 40.7836, "longitude": -74.2335}, "kind": "historicSite", "themes": ["science", "history"], "minAge": 0, "summary": "From 1887, Thomas Edison ran his giant invention factory here in West Orange. His team built the Kinetograph, one of the first movie cameras, and the Black Maria, a tar-papered shack that spun to follow the sun and is called the first movie studio in America.", "kidSummary": "Near here, the inventor Thomas Edison had a giant workshop where his team made one of the very first movie cameras!", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "great-falls-paterson", "name": "the Great Falls of Paterson", "coordinate": {"latitude": 40.9162, "longitude": -74.1795}, "kind": "natural", "themes": ["nature", "geology", "history"], "minAge": 0, "summary": "Here the Passaic River drops 77 feet over a basalt cliff. Alexander Hamilton saw the falls in 1778 and later picked the spot for one of America's first planned factory cities, using the river's power to run its mills. It's now a national historical park.", "kidSummary": "Nearby is a big waterfall, taller than a seven-story building! Long ago its rushing water powered factories that made all kinds of things.", "reachMeters": 4000, "priority": 3, "source": "curated"}, {"id": "rutgers-new-brunswick", "name": "Rutgers University", "coordinate": {"latitude": 40.4985, "longitude": -74.446}, "kind": "landmark", "themes": ["history", "sportsAndRecreation"], "minAge": 0, "summary": "Rutgers was founded in 1766 as Queen's College, making it one of the eight colleges started before the American Revolution. On November 6, 1869, Rutgers beat Princeton 6 to 4 in New Brunswick in the first college football game ever played.", "kidSummary": "The very first college football game ever was played in this town, way back in 1869!", "reachMeters": 3000, "priority": 3, "source": "curated"}, {"id": "edison-tower-menlo-park", "name": "the Edison Memorial Tower", "coordinate": {"latitude": 40.565, "longitude": -74.338}, "kind": "landmark", "themes": ["science", "history", "roadsideQuirky"], "minAge": 0, "summary": "This tower, topped by a giant light bulb, marks Thomas Edison's Menlo Park laboratory. Here he invented the phonograph in 1877, and on New Year's Eve 1879 he showed off his electric light bulb to a crowd. The town was renamed Edison in his honor.", "kidSummary": "Look for a tall tower with a GIANT light bulb on top! Thomas Edison worked here, and he invented a light bulb that could glow for hours. He also made the first machine that could record a voice and play it back.", "reachMeters": 3000, "priority": 5, "source": "curated"}, {"id": "hadrosaurus-haddonfield", "name": "Hadrosaurus Park", "coordinate": {"latitude": 39.9016, "longitude": -75.0251}, "kind": "historicSite", "themes": ["science", "history", "geology"], "minAge": 0, "summary": "In 1858, in a marl pit in Haddonfield, scientists dug up Hadrosaurus foulkii, one of the first nearly complete dinosaur skeletons ever found anywhere in the world. It showed that some dinosaurs could walk on two legs. Today it's New Jersey's state dinosaur, and a bronze Haddy stands in downtown Haddonfield.", "kidSummary": "Right near here, one of the first dinosaur skeletons ever found in the whole world was dug up! It's a duck-billed dinosaur called Hadrosaurus, and there's a big statue of it in town.", "reachMeters": 3500, "priority": 5, "source": "curated"}, {"id": "battleship-new-jersey", "name": "the Battleship New Jersey", "coordinate": {"latitude": 39.939, "longitude": -75.1328}, "kind": "landmark", "themes": ["military", "history", "science"], "minAge": 0, "summary": "Moored on the Camden waterfront, right next to the aquarium, is the Battleship New Jersey. She's nearly 900 feet long and served from World War II into the 1990s, and she's the most decorated battleship in US Navy history. Today you can tour her and even sleep aboard.", "kidSummary": "That giant gray ship is a real battleship, and it's longer than two and a half football fields! Kids can even sleep on it overnight.", "reachMeters": 1500, "priority": 4, "source": "curated"}, {"id": "cuomo-bridge", "name": "the Hudson River", "coordinate": {"latitude": 41.0696, "longitude": -73.883}, "kind": "crossing", "themes": ["nature", "architecture", "indigenousHistory"], "minAge": 0, "summary": "We're crossing the Hudson on the Governor Mario M. Cuomo Bridge, which replaced the old Tappan Zee Bridge in 2017 and 2018. Here the river widens to about three miles. Dutch settlers called this wide part a 'zee', meaning sea, and the Tappan were the Lenape people who lived along its shore.", "kidSummary": "The river is so wide here, about three miles, that people long ago called it a sea!", "reachMeters": 3000, "priority": 4, "source": "curated"}, {"id": "gw-bridge", "name": "the George Washington Bridge", "coordinate": {"latitude": 40.8517, "longitude": -73.9527}, "kind": "crossing", "themes": ["architecture", "science"], "minAge": 0, "summary": "Opened in 1931, the George Washington Bridge carries more cars than any other bridge in the world, more than 100 million a year, across the Hudson between New Jersey and Manhattan.", "kidSummary": "It's the busiest bridge in the whole world. More cars drive over it than any other bridge anywhere!", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "connecticut-line", "name": "Connecticut", "coordinate": {"latitude": 41.002, "longitude": -73.6585}, "kind": "crossing", "themes": ["history"], "minAge": 0, "summary": "Connecticut is the Constitution State. Its Fundamental Orders of 1639 are often called the first written constitution in America.", "kidSummary": "It's called the Constitution State, because people here wrote down some of America's very first rules for running a government.", "reachMeters": 3000, "priority": 4, "source": "curated"}, {"id": "maritime-aquarium", "name": "the Maritime Aquarium", "coordinate": {"latitude": 41.1006, "longitude": -73.4167}, "kind": "landmark", "themes": ["nature", "science"], "minAge": 0, "summary": "Just off I-95 in Norwalk, the Maritime Aquarium shows off the animals of Long Island Sound, including harbor seals, sharks and jellyfish.", "kidSummary": "There's an aquarium right near here with seals and sharks that live in the ocean nearby!", "reachMeters": 1500, "priority": 2, "source": "curated"}, {"id": "barnum-bridgeport", "name": "Bridgeport", "coordinate": {"latitude": 41.1772, "longitude": -73.1898}, "kind": "town", "themes": ["history", "roadsideQuirky", "sportsAndRecreation"], "minAge": 0, "summary": "Bridgeport was home to the showman P.T. Barnum of circus fame, who was even the city's mayor. Tom Thumb, his famous little performer, was born here. And the Frisbee began here: college students tossed the empty pie tins from Bridgeport's Frisbie Pie Company.", "kidSummary": "Guess what was invented in this town? The Frisbee! Kids threw empty pie tins from the Frisbie pie bakery. And the man who started a famous circus lived here too!", "reachMeters": 3000, "priority": 4, "source": "curated"}, {"id": "yale", "name": "Yale University", "coordinate": {"latitude": 41.3083, "longitude": -72.9289}, "kind": "landmark", "themes": ["history", "architecture", "artsAndLiterature"], "minAge": 0, "summary": "Yale, founded in 1701 and settled in New Haven in 1716, is the third-oldest college in the country. Its gothic stone buildings make downtown look a bit like a castle.", "kidSummary": "This college is older than the United States! Its stone buildings look like castles.", "reachMeters": 1500, "priority": 3, "source": "curated"}, {"id": "louis-lunch", "name": "Louis' Lunch", "coordinate": {"latitude": 41.3066, "longitude": -72.9312}, "kind": "roadside", "themes": ["roadsideQuirky", "history"], "minAge": 0, "summary": "This tiny brick lunch spot says it served America's first hamburger sandwich in 1900. They still cook the burgers in antique cast-iron broilers on toast, and don't even ask for ketchup.", "kidSummary": "This tiny restaurant says it made the very first hamburger in America, in the year 1900!", "reachMeters": 600, "priority": 3, "source": "curated"}, {"id": "pepes-wooster-street", "name": "Wooster Street", "coordinate": {"latitude": 41.3029, "longitude": -72.9168}, "kind": "roadside", "themes": ["roadsideQuirky", "history"], "minAge": 0, "summary": "Wooster Street is the home of New Haven apizza, a thin, charred, coal-oven pizza. Frank Pepe opened his pizzeria here in 1925 and is famous for a white clam pie.", "kidSummary": "This street is famous for pizza! People drive from far away for pizza cooked in super-hot coal ovens. Some even put clams on it!", "reachMeters": 700, "priority": 3, "source": "curated"}, {"id": "mark-twain-house", "name": "the Mark Twain House", "coordinate": {"latitude": 41.7668, "longitude": -72.7012}, "kind": "landmark", "themes": ["artsAndLiterature", "architecture", "history"], "minAge": 0, "summary": "Mark Twain lived in this house in Hartford from 1874 to 1891. While living here, he wrote The Adventures of Tom Sawyer and Adventures of Huckleberry Finn.", "kidSummary": "A famous storyteller named Mark Twain lived in this fancy house and wrote adventure books about a boy named Tom Sawyer!", "reachMeters": 1500, "priority": 4, "source": "curated"}, {"id": "ct-capitol", "name": "the Connecticut State Capitol", "coordinate": {"latitude": 41.764, "longitude": -72.6826}, "kind": "landmark", "themes": ["architecture", "history"], "minAge": 0, "summary": "Completed in 1878, Connecticut's Capitol looks like a castle, with a dome covered in real gold leaf.", "kidSummary": "See the shiny gold dome? That's real gold, on top of the building where Connecticut's leaders work.", "reachMeters": 1500, "priority": 3, "source": "curated"}];
+// ---------- Settings data ----------
 const THEMES = [["history","History"],["military","Battles & military"],["indigenousHistory","Indigenous history"],["nature","Nature & wildlife"],["geology","Geology & landscapes"],["architecture","Architecture"],["artsAndLiterature","Arts & literature"],["science","Science & engineering"],["music","Music"],["sportsAndRecreation","Sports & recreation"],["roadsideQuirky","Quirky roadside stops"]];
 const AGES = [["littleKids","Little kids (4–7)",5,true],["kids","Kids (8–12)",10,true],["teens","Teens (13–17)",15,false],["adults","Adults",18,false]];
 const FREQ = {chatty:{label:"Chatty",gap:45,minPri:1},balanced:{label:"Balanced",gap:120,minPri:2},quiet:{label:"Highlights only",gap:300,minPri:4}};
 const REACH = {landmark:600,historicSite:1500,natural:2000,town:3000,roadside:400,crossing:2500};
 const VISIBLE = new Set(["landmark","natural","roadside","crossing"]);
-const DEFAULTS = {age:"adults",themes:THEMES.map(t=>t[0]),freq:"balanced",lead:40,rate:1,units:"imperial",wiki:true};
+const DEFAULTS = {age:"adults",themes:THEMES.map(t=>t[0]),freq:"balanced",lead:40,rate:1,units:"imperial",wiki:true,voiceMode:"natural",voiceURI:""};
+// Wikipedia article for each hand-written stop, used for its photo and "Read more".
+const WIKI = {"lexington-battle-green":"Lexington Battle Green","paul-revere-capture-site":"Minute Man National Historical Park","orchard-house":"Orchard House","walden-pond":"Walden Pond","old-north-bridge":"Old North Bridge","bunker-hill-monument":"Bunker Hill Monument","reston-lake-anne":"Reston, Virginia","udvar-hazy":"Steven F. Udvar-Hazy Center","dulles-terminal":"Washington Dulles International Airport","falls-church":"The Falls Church","iwo-jima-memorial":"Marine Corps War Memorial","pentagon":"The Pentagon","washington-monument":"Washington Monument","us-capitol":"United States Capitol","potomac-legion-bridge":"American Legion Bridge","clara-barton-glen-echo":"Clara Barton National Historic Site","dc-temple":"Washington D.C. Temple","nih-bethesda":"National Institutes of Health","goddard":"Goddard Space Flight Center","takoma-park":"Takoma Park, Maryland","fitzgerald-grave":"F. Scott Fitzgerald","baltimore-stadiums":"Oriole Park at Camden Yards","fort-mchenry":"Fort McHenry","susquehanna":"Susquehanna River","delaware-line":"Delaware","pennsylvania-line":"Pennsylvania","delaware-memorial-bridge":"Delaware Memorial Bridge","phl-airport":"Philadelphia International Airport","philly-city-hall":"Philadelphia City Hall","independence-hall":"Independence Hall","ben-franklin-bridge":"Benjamin Franklin Bridge","rocky-steps":"Rocky Steps","maryland-state-house":"Maryland State House","naval-academy":"United States Naval Academy","trenton-battle":"Battle of Trenton","metlife-stadium":"MetLife Stadium","empire-state":"Empire State Building","one-wtc":"One World Trade Center","statue-of-liberty":"Statue of Liberty","newark-airport":"Newark Liberty International Airport","edison-lab-west-orange":"Thomas Edison National Historical Park","great-falls-paterson":"Great Falls of the Passaic River","rutgers-new-brunswick":"Rutgers University–New Brunswick","edison-tower-menlo-park":"Thomas Edison Center at Menlo Park","hadrosaurus-haddonfield":"Hadrosaurus","battleship-new-jersey":"USS New Jersey (BB-62)","cuomo-bridge":"Tappan Zee Bridge (2017–present)","gw-bridge":"George Washington Bridge","connecticut-line":"Connecticut","maritime-aquarium":"Maritime Aquarium at Norwalk","barnum-bridgeport":"Barnum Museum","yale":"Yale University","louis-lunch":"Louis' Lunch","pepes-wooster-street":"Frank Pepe Pizzeria Napoletana","mark-twain-house":"Mark Twain House","ct-capitol":"Connecticut State Capitol"};
 
 let prefs = {...DEFAULTS};
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("rg.prefs")||"{}")); } catch {}
 const save = () => { try { localStorage.setItem("rg.prefs", JSON.stringify(prefs)); } catch {} };
-
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pois = new Map();
-for (const p of CURATED) pois.set(p.id, {...p, pos:{lat:p.coordinate.latitude, lon:p.coordinate.longitude}});
 
 // ---------- Geometry ----------
 const R = 6371000, rad = d => d*Math.PI/180, deg = r => r*180/Math.PI;
@@ -201,10 +327,9 @@ function spokenDistance(m){
   if (m < 1000) return `${Math.max(50, Math.round(m/50)*50)} meters`;
   return m/1000 < 1.25 ? "a kilometer" : `${fmt(m/1000)} kilometers`;
 }
-function shortDistance(m){
-  return prefs.units === "imperial" ? (m < 160 ? `${Math.round(m*3.28084/10)*10} ft` : `${(m/1609.344).toFixed(1)} mi`)
-                                    : (m < 1000 ? `${Math.round(m/10)*10} m` : `${(m/1000).toFixed(1)} km`);
-}
+const shortDistance = m => prefs.units === "imperial"
+  ? (m < 160 ? `${Math.round(m*3.28084/10)*10} ft` : `${(m/1609.344).toFixed(1)} mi`)
+  : (m < 1000 ? `${Math.round(m/10)*10} m` : `${(m/1000).toFixed(1)} km`);
 function firstSentence(text){
   const t = text.trim(); const re = /[.!?](\s|$)/g; let m;
   while ((m = re.exec(t))) {
@@ -214,12 +339,13 @@ function firstSentence(text){
   }
   return t;
 }
+const cap = s => s.replace(/^the /, "The ");
 function compose({p, r}){
   const kid = ageInfo()[3], name = p.name;
   const ahead = r.along ?? r.d, dp = ahead > 200 ? `, in about ${spokenDistance(ahead)}` : "";
-  let intro;
-  if (p.kind === "town") intro = kid ? `We're coming into ${name}!` : `Coming up: ${name}.`;
-  else if (p.kind === "crossing") intro = kid ? `Here comes ${name}!` : `Coming up: ${name}.`;
+  let intro, variant = r.side;
+  if (p.kind === "town") { intro = kid ? `We're coming into ${name}!` : `Coming up: ${name}.`; variant = "x"; }
+  else if (p.kind === "crossing") { intro = kid ? `Here comes ${name}!` : `Coming up: ${name}.`; variant = "x"; }
   else if (r.side === "left" || r.side === "right") {
     intro = VISIBLE.has(p.kind)
       ? (kid ? `Look out the ${r.side} window! That's ${name}.` : `Coming up on your ${r.side}${dp}: ${name}.`)
@@ -228,10 +354,15 @@ function compose({p, r}){
   else if (r.side === "behind") intro = kid ? `We just passed ${name}.` : `We've just passed ${name}.`;
   else intro = kid ? `Right around here is ${name}.` : `You're near ${name}.`;
   const body = kid ? (p.kidSummary || firstSentence(p.summary)) : p.summary;
-  return {title: name.replace(/^the /, s => "The "), text: `${intro} ${body}`, url: p.url, t: new Date()};
+  const sideLabel = {left:"On your left", right:"On your right", ahead:"Straight ahead", behind:"Just passed", around:"Nearby"}[r.side];
+  return {id:p.id, p, title: cap(name), text: `${intro} ${body}`, body, intro,
+          meta: p.kind === "crossing" ? "Coming up" : `${sideLabel}${r.along != null && r.along > 50 ? " · " + shortDistance(r.along) : ""}`,
+          clips: (p.audio && variant !== "behind") ? [`audio/${p.id}.${kid?"k":"a"}.${variant}.mp3`, `audio/${p.id}.${kid?"k":"a"}.body.mp3`] : null,
+          url: p.url || (WIKI[p.id] ? "https://en.wikipedia.org/wiki/" + encodeURIComponent(WIKI[p.id].replace(/ /g,"_")) : null),
+          img: p.img || null, t: new Date()};
 }
 
-// ---------- Wikipedia ----------
+// ---------- Wikipedia: nearby articles, and photos ----------
 const KW = {
   history:["historic","history","colonial","century","founded","settled","revolution","revolutionary","tavern","homestead","national historic","monument","memorial"],
   military:["battle","battlefield","war","fort","militia","regiment","siege","army","soldiers","minutemen","minuteman"],
@@ -265,7 +396,7 @@ function wikiPOI(pg){
     : (has("history") && !has("architecture")) ? "historicSite" : "landmark";
   const minAge = matchesAny(MATURE, pg.title+" "+ex) ? 13 : matchesAny(MODERATE, pg.title+" "+ex) ? 8 : 0;
   return {id:`wiki-${pg.pageid}`, name:pg.title, pos:{lat:c.lat, lon:c.lon}, kind, themes: themes.length ? themes : ["history"],
-          minAge, summary: ex, priority: kind === "town" ? 1 : 2, source:"wikipedia", url: pg.fullurl};
+          minAge, summary: ex, priority: kind === "town" ? 1 : 2, source:"wikipedia", url: pg.fullurl, img: pg.thumbnail?.source};
 }
 let fetchCenter = null, fetching = false, lastAttempt = 0;
 async function maybeFetch(s){
@@ -275,43 +406,225 @@ async function maybeFetch(s){
   fetching = true; lastAttempt = s.t;
   try {
     const q = new URLSearchParams({action:"query",format:"json",formatversion:"2",origin:"*",generator:"geosearch",
-      ggscoord:`${center.lat}|${center.lon}`,ggsradius:"10000",ggslimit:"20",prop:"coordinates|description|extracts|info",
-      colimit:"max",inprop:"url",exintro:"1",explaintext:"1",exsentences:"4",exlimit:"20"});
+      ggscoord:`${center.lat}|${center.lon}`,ggsradius:"10000",ggslimit:"20",prop:"coordinates|description|extracts|info|pageimages",
+      colimit:"max",inprop:"url",exintro:"1",explaintext:"1",exsentences:"4",exlimit:"20",piprop:"thumbnail",pithumbsize:"400",pilimit:"20"});
     const res = await fetch(`https://en.wikipedia.org/w/api.php?${q}`);
     const data = await res.json();
     for (const pg of data.query?.pages || []) { const p = wikiPOI(pg); if (p && !pois.has(p.id)) pois.set(p.id, p); }
     for (const [id,p] of pois) if (p.source === "wikipedia" && dist(p.pos, s.pos) > 50000) pois.delete(id);
     fetchCenter = center;
+    drawMarkers();
   } catch (e) { console.warn("Wikipedia", e); }
   fetching = false;
 }
-
-// ---------- Speech ----------
-let voice = null;
-function pickVoice(){
-  const vs = speechSynthesis.getVoices().filter(v => v.lang.startsWith("en"));
-  voice = vs.find(v => /enhanced|premium/i.test(v.name) && v.lang === "en-US") || vs.find(v => v.lang === "en-US") || vs[0] || null;
+async function photoFor(n){
+  if (n.img) return n.img;
+  const title = WIKI[n.id]; if (!title) return null;
+  try {
+    const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title.replace(/ /g,"_")));
+    const j = await r.json();
+    return (n.img = j.thumbnail?.source || null);
+  } catch { return null; }
 }
-if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function speak(text){
+
+// ---------- Where are we? (town name for the top bar) ----------
+let placeAt = null, placeT = 0;
+async function updatePlace(s){
+  if (placeAt && (dist(placeAt, s.pos) < 3000 || Date.now() - placeT < 60000)) return;
+  placeAt = s.pos; placeT = Date.now();
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${s.pos.lat}&lon=${s.pos.lon}`);
+    const a = (await r.json()).address || {};
+    const town = a.city || a.town || a.village || a.hamlet || a.municipality || a.county;
+    if (town) $("place").textContent = `Near ${town}${a.state ? ", " + a.state : ""}`;
+  } catch {}
+}
+
+// ---------- Voice ----------
+const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Ralph|Kathy|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley)\b/i;
+const quality = v => /premium/i.test(v.voiceURI+v.name) ? 3 : /enhanced/i.test(v.voiceURI+v.name) ? 2 : 1;
+let voices = [];
+function loadVoices(){
   if (!("speechSynthesis" in window)) return;
+  voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith("en") && !NOVELTY.test(v.name))
+    .sort((a,b) => quality(b)-quality(a) || (b.lang==="en-US")-(a.lang==="en-US") || a.name.localeCompare(b.name));
+  $("voicePick").innerHTML = voices.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} · ${esc(v.lang)}${quality(v)===3?" · Premium":quality(v)===2?" · Enhanced":""}</option>`).join("") || `<option>No voices found</option>`;
+  if (!voices.some(v => v.voiceURI === prefs.voiceURI) && voices[0]) prefs.voiceURI = voices[0].voiceURI;
+  $("voicePick").value = prefs.voiceURI;
+}
+if ("speechSynthesis" in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+const player = new Audio(); player.preload = "auto";
+let queue = [], busy = false, speechTimer = null, onDone = null;
+function setProgress(f){ $("prog").firstElementChild.style.width = `${Math.round(Math.min(1, f)*100)}%`; }
+function finish(){ busy = false; clearInterval(speechTimer); setProgress(1); const d = onDone; onDone = null; d && d(); }
+function speakText(text){
+  if (!("speechSynthesis" in window)) return finish();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.rate = prefs.rate; u.lang = "en-US"; if (voice) u.voice = voice;
-  speechSynthesis.speak(u);
+  u.rate = prefs.rate; u.lang = "en-US";
+  const v = voices.find(v => v.voiceURI === prefs.voiceURI); if (v) u.voice = v;
+  const start = Date.now(), est = text.length * 65 / prefs.rate;
+  clearInterval(speechTimer); speechTimer = setInterval(() => setProgress((Date.now()-start)/est), 300);
+  u.onboundary = e => setProgress(e.charIndex / text.length);
+  u.onend = u.onerror = finish;
+  busy = true; speechSynthesis.speak(u);
 }
-const speaking = () => "speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending);
+function playQueue(fallback){
+  const url = queue.shift();
+  if (!url) return finish();
+  player.src = url;
+  player.onended = () => queue.length ? setTimeout(() => playQueue(fallback), 250) : finish();
+  player.onerror = () => { queue = []; speakText(fallback); };
+  player.ontimeupdate = () => { if (player.duration && queue.length === 0) setProgress(player.currentTime / player.duration); };
+  player.play().catch(() => { queue = []; speakText(fallback); });
+}
+function narrate(n, done){
+  stopVoice(); onDone = done || null; setProgress(0); busy = true;
+  if (n.clips && prefs.voiceMode === "natural") { queue = n.clips.slice(); playQueue(n.text); }
+  else speakText(n.text);
+}
+function stopVoice(){
+  queue = []; player.pause(); player.onended = player.onerror = null;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  clearInterval(speechTimer); busy = false;
+}
+const speaking = () => busy;
+function prefetch(p){
+  if (!p.audio || prefs.voiceMode !== "natural" || p.prefetched) return;
+  p.prefetched = true;
+  const k = ageInfo()[3] ? "k" : "a";
+  fetch(`audio/${p.id}.${k}.body.mp3`).catch(() => {});
+}
+
+// ---------- Instruments ----------
+const MAXS = () => prefs.units === "imperial" ? 90 : 140;
+function drawTicks(){
+  const max = MAXS(); let g = "";
+  for (let v = 0; v <= max; v += 10) {
+    const a = rad(150 + 240*v/max), major = v % (prefs.units === "imperial" ? 20 : 20) === 0;
+    const r1 = 72, r2 = major ? 62 : 67;
+    g += `<line x1="${100+r1*Math.cos(a)}" y1="${108+r1*Math.sin(a)}" x2="${100+r2*Math.cos(a)}" y2="${108+r2*Math.sin(a)}" stroke="${major?"#9aa0a6":"#4a4f56"}" stroke-width="${major?2.5:1.5}"/>`;
+    if (major) g += `<text x="${100+52*Math.cos(a)}" y="${108+52*Math.sin(a)+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#9aa0a6" font-family="Overpass,sans-serif">${v}</text>`;
+  }
+  $("ticks").innerHTML = g;
+  $("unit").textContent = prefs.units === "imperial" ? "mph" : "km/h";
+}
+function setSpeed(ms){
+  const v = Math.max(0, ms) * (prefs.units === "imperial" ? 2.23694 : 3.6), f = Math.min(1, v / MAXS());
+  $("speed").textContent = Math.round(v);
+  $("needle").style.transform = `rotate(${150 + 240*f}deg)`;
+  $("arcfill").style.strokeDashoffset = (335.1 * (1 - f)).toFixed(1);
+}
+const PX = 3, CARD = ["N","NE","E","SE","S","SW","W","NW"];
+function drawTape(){
+  let h = "";
+  for (let d = -360; d <= 720; d += 5) {
+    const x = (d + 360) * PX, m = d % 15 === 0;
+    h += `<i class="${m?"m":""}" style="left:${x}px"></i>`;
+    if (d % 45 === 0) h += `<b class="${d%90===0?"c":""}" style="left:${x}px">${CARD[n360(d)/45]}</b>`;
+  }
+  $("tape").innerHTML = h;
+}
+let tapeDeg = 0;
+function setHeading(hd){
+  const tape = $("tape"), w = tape.parentElement.clientWidth;
+  if (hd == null) { $("hdg").textContent = "–"; return; }
+  tapeDeg += n180(hd - n360(tapeDeg));
+  if (tapeDeg < -180 || tapeDeg > 540) { tape.style.transition = "none"; tapeDeg = n360(tapeDeg); requestAnimationFrame(() => tape.style.transition = ""); }
+  tape.style.transform = `translateX(${w/2 - (tapeDeg + 360)*PX}px)`;
+  $("hdg").textContent = `${CARD[Math.round(n360(hd)/45)%8]} ${Math.round(n360(hd))}°`;
+}
+const trip = {m:0, start:null, prev:null};
+function updateStats(s){
+  if (trip.prev && s.speed >= 1) { const d = dist(trip.prev.pos, s.pos); if (d < 2000) trip.m += d; }
+  trip.prev = s;
+  $("trip").textContent = prefs.units === "imperial" ? (trip.m/1609.344).toFixed(1) : (trip.m/1000).toFixed(1);
+  const mins = trip.start ? Math.floor((s.t - trip.start)/60000) : 0;
+  $("time").textContent = `${Math.floor(mins/60)}:${String(mins%60).padStart(2,"0")}`;
+  if (s.alt != null) $("elev").textContent = prefs.units === "imperial" ? `${Math.round(s.alt*3.28084)} ft` : `${Math.round(s.alt)} m`;
+}
+
+// ---------- Map ----------
+let map = null, carMarker = null, layer = null, follow = true, followPause = 0;
+function initMap(){
+  if (!window.L) return;
+  map = L.map("map", {zoomControl:false, attributionControl:true}).setView([39.0, -76.9], 8);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    {maxZoom:19, subdomains:"abcd", attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'}).addTo(map);
+  layer = L.layerGroup().addTo(map);
+  map.on("dragstart", () => { follow = false; followPause = Date.now(); $("recenter").style.display = "block"; });
+  drawMarkers();
+}
+let markerCount = -1;
+function drawMarkers(){
+  if (!map) return;
+  layer.clearLayers();
+  for (const p of pois.values()) {
+    if (!allows(p)) continue;
+    const icon = L.divIcon({className:"", iconSize:[16,16], html:`<div class="dot ${p.source==="wikipedia"?"w":""} ${engine.announced[p.id]?"done":""}"></div>`});
+    L.marker([p.pos.lat, p.pos.lon], {icon, title:p.name}).addTo(layer);
+  }
+  markerCount = pois.size;
+}
+function moveCar(s){
+  if (!map) return;
+  const dir = direction(s) ?? 0;
+  if (!carMarker) {
+    carMarker = L.marker([s.pos.lat, s.pos.lon], {zIndexOffset:1000, icon: L.divIcon({className:"", iconSize:[34,34], iconAnchor:[17,17],
+      html:`<div class="car"><svg viewBox="0 0 34 34"><path d="M17 3 L28 29 L17 23 L6 29 Z" fill="#ff5b35" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>`})}).addTo(map);
+    map.setView([s.pos.lat, s.pos.lon], 13);
+  }
+  carMarker.setLatLng([s.pos.lat, s.pos.lon]);
+  const svg = carMarker.getElement()?.querySelector("svg"); if (svg) svg.style.transform = `rotate(${dir}deg)`;
+  if (!follow && Date.now() - followPause > 20000) { follow = true; $("recenter").style.display = "none"; }
+  if (follow) {
+    const ahead = direction(s) != null ? dest(s.pos, dir, Math.min(1500, s.speed * 30)) : s.pos;
+    map.panTo([(s.pos.lat + ahead.lat)/2, (s.pos.lon + ahead.lon)/2], {animate:true, duration:0.8});
+  }
+}
+$("recenter").addEventListener("click", () => { follow = true; $("recenter").style.display = "none"; if (lastState) moveCar(lastState); });
+
+// ---------- Up next ----------
+function renderNext(s){
+  const dir = direction(s), items = [];
+  for (const p of pois.values()) {
+    if (!allows(p) || engine.announced[p.id]) continue;
+    const r = relation(s.pos, p.pos, dir);
+    if (dir != null) { if (r.along < 0 || r.along > 8000 || Math.abs(r.cross) > reachOf(p)) continue; }
+    else if (r.d > 2000) continue;
+    items.push({p, r}); prefetch(p);
+  }
+  items.sort((a,b) => (a.p.source === "curated" ? 0 : 1) - (b.p.source === "curated" ? 0 : 1) || (a.r.along ?? a.r.d) - (b.r.along ?? b.r.d));
+  const arrow = {left:"◀ ", right:"▶ ", ahead:"▲ ", around:"", behind:""};
+  $("next").innerHTML = items.slice(0, 6).map(({p, r}) =>
+    `<div class="nx ${p.source === "wikipedia" ? "w" : ""}"><b>${esc(cap(p.name))}</b><span>${p.kind === "crossing" ? "▲ " : arrow[r.side]}${esc(shortDistance(r.along ?? r.d))}</span></div>`).join("");
+}
+
+// ---------- Story card ----------
+let current = null;
+const log = [];
+async function showStory(n){
+  $("storyTitle").textContent = n.title;
+  $("storyMeta").textContent = n.meta;
+  $("storyText").textContent = n.text;
+  $("storyText").scrollTop = 0;
+  $("more").hidden = !n.url; if (n.url) $("more").href = n.url;
+  $("photo").hidden = true;
+  $("story").classList.add("on");
+  const src = await photoFor(n);
+  if (src && current === n) { $("photo").src = src; $("photo").hidden = false; renderLog(); }
+}
+function hideStorySoon(n){ setTimeout(() => { if (current === n && !busy) $("story").classList.remove("on"); }, 12000); }
+$("replay").addEventListener("click", () => { if (current) { $("story").classList.add("on"); narrate(current, () => hideStorySoon(current)); } });
+$("skip").addEventListener("click", () => { stopVoice(); $("story").classList.remove("on"); });
 
 // ---------- Trip ----------
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let active = false, watchId = null, simTimer = null, anchor = null, lastState = null, current = null, wakeLock = null;
-const log = [];
-
+let active = false, watchId = null, simTimer = null, anchor = null, lastState = null, wakeLock = null;
 function onPosition(pos){
   const c = pos.coords;
   if (c.accuracy > 100) return;
-  const s = {pos:{lat:c.latitude, lon:c.longitude}, speed: c.speed ?? -1,
+  const s = {pos:{lat:c.latitude, lon:c.longitude}, speed: c.speed ?? -1, alt: c.altitude,
              course: (c.heading != null && !isNaN(c.heading) && c.heading >= 0) ? c.heading : null, t: pos.timestamp};
   if (anchor) {
     const m = dist(anchor.pos, s.pos), dt = (s.t - anchor.t)/1000;
@@ -323,127 +636,114 @@ function onPosition(pos){
 }
 function handle(s){
   lastState = s;
-  maybeFetch(s);
-  renderStatus(); renderRoad();
+  $("err").hidden = true;
+  setSpeed(s.speed); setHeading(direction(s)); updateStats(s); moveCar(s); renderNext(s);
+  maybeFetch(s); updatePlace(s);
   if (!active || speaking()) return;
   const tr = nextTrigger(s);
   if (!tr) return;
-  current = compose(tr);
-  log.unshift(current);
-  speak(current.text);
-  renderNow(); renderLog();
+  const n = compose(tr);
+  current = n; log.unshift(n);
+  $("count").textContent = log.length;
+  showStory(n); renderLog(); drawMarkers();
+  narrate(n, () => hideStorySoon(n));
 }
-async function keepAwake(){
-  try { if (navigator.wakeLock && active) wakeLock = await navigator.wakeLock.request("screen"); } catch {}
-}
+async function keepAwake(){ try { if (navigator.wakeLock && active) wakeLock = await navigator.wakeLock.request("screen"); } catch {} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
 
 function startTrip(sim){
   active = true; engine.announced = {}; engine.last = null; anchor = null;
-  $("err").hidden = true;
-  speak(ageInfo()[3] ? "Road trip guide is ready! Keep your eyes peeled." : "Roadtrip Guide is on. I'll point things out as we go.");
+  trip.m = 0; trip.prev = null; trip.start = sim ? Date.now() : Date.now();
+  $("idle").hidden = true; $("err").hidden = true;
+  // Speaking from the tap unlocks audio on iPhone for the rest of the trip.
+  const kid = ageInfo()[3];
+  narrate({text: kid ? "Road trip guide is ready! Keep your eyes peeled." : "Roadtrip Guide is on. I'll point things out as we go.",
+           clips: [`audio/greet.${kid ? "k" : "a"}.mp3`]});
   keepAwake();
   if (sim) startSim();
   else if (!navigator.geolocation) showErr("This browser can't share your location.");
   else watchId = navigator.geolocation.watchPosition(onPosition, e => {
     showErr(e.code === 1 ? "Location is blocked. On iPhone: Settings › Privacy & Security › Location Services › Safari Websites › While Using the App, then reload." : "Waiting for GPS… " + e.message);
   }, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
-  renderButtons(); renderStatus();
+  renderButtons();
 }
 function stopTrip(){
   active = false;
   if (watchId != null) navigator.geolocation.clearWatch(watchId);
   watchId = null; clearInterval(simTimer); simTimer = null;
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  stopVoice(); $("story").classList.remove("on");
   try { wakeLock?.release(); } catch {}
-  renderButtons(); renderStatus();
+  $("idle").hidden = false; renderWho(); renderButtons();
 }
 function showErr(msg){ $("err").textContent = msg; $("err").hidden = false; }
 
-// Test drive: Lexington center, past the Green, to the Old North Bridge along the Battle Road, at 3x speed.
-const ROUTE = [[42.45,-71.224,0],[42.4494,-71.231,40],[42.4466,-71.2405,100],[42.447,-71.256,190],[42.449,-71.27,275],[42.4509,-71.2826,350],[42.4518,-71.3,450],[42.456,-71.325,600],[42.4586,-71.337,675],[42.4604,-71.3489,745],[42.465,-71.3497,785],[42.4688,-71.3505,820]];
+// Test drive: Baltimore up I-95 to Delaware: stadiums, the harbor tunnel, the Susquehanna, the state line.
+// The simulated clock pauses while a story plays, so nothing is skipped.
+const ROUTE = [[39.235,-76.684,0],[39.270,-76.627,240],[39.262,-76.580,390],[39.300,-76.530,560],[39.400,-76.400,1110],[39.530,-76.180,2000],[39.580,-76.0855,2330],[39.620,-75.880,2990],[39.6387,-75.7887,3270],[39.680,-75.650,3720]];
 function startSim(){
-  const base = Date.now(); let simT = 0; const speedUp = 3;
+  const base = Date.now(); let simT = 0; const speedUp = 8;
   simTimer = setInterval(() => {
+    if (busy) return;
     simT += speedUp;
     const end = ROUTE[ROUTE.length-1][2];
     if (simT >= end) { stopTrip(); return; }
     let i = 0; while (ROUTE[i+1][2] < simT) i++;
     const [aLat,aLon,aT] = ROUTE[i], [bLat,bLon,bT] = ROUTE[i+1], f = (simT-aT)/(bT-aT);
     const a = {lat:aLat,lon:aLon}, b = {lat:bLat,lon:bLon};
-    handle({pos:{lat:aLat+(bLat-aLat)*f, lon:aLon+(bLon-aLon)*f}, speed: dist(a,b)/(bT-aT), course: bearing(a,b), t: base + simT*1000});
+    handle({pos:{lat:aLat+(bLat-aLat)*f, lon:aLon+(bLon-aLon)*f}, speed: dist(a,b)/(bT-aT), course: bearing(a,b), alt: 20 + 15*Math.sin(simT/200), t: base + simT*1000});
   }, 1000);
 }
 
-// ---------- Rendering ----------
-const compass = d => ["N","NE","E","SE","S","SW","W","NW"][Math.round(n360(d)/45)%8];
-function renderStatus(){
-  const s = lastState;
-  if (!active) { $("status").textContent = simTimer ? "" : "Not started"; return; }
-  if (!s) { $("status").textContent = "Finding you…"; return; }
-  const sp = Math.max(0, s.speed), speed = prefs.units === "imperial" ? `${Math.round(sp*2.23694)} mph` : `${Math.round(sp*3.6)} km/h`;
-  const dir = direction(s);
-  $("status").textContent = `${simTimer ? "Test drive · " : ""}${speed}${dir != null ? " " + compass(dir) : ""} · ${pois.size} places`;
-}
-function renderRoad(){
-  const s = lastState, box = $("roadview");
-  if (!s) return;
-  const dir = direction(s), maxAhead = 3000, h = box.clientHeight;
-  const items = [];
-  for (const p of pois.values()) {
-    if (!allows(p)) continue;
-    const r = relation(s.pos, p.pos, dir);
-    if (dir != null) { if (r.along < 0 || r.along > maxAhead || Math.abs(r.cross) > reachOf(p)) continue; }
-    else if (r.d > 1500) continue;
-    items.push({p, r});
-  }
-  items.sort((a,b) => (a.r.along ?? a.r.d) - (b.r.along ?? b.r.d));
-  const shown = items.slice(0, 5);
-  $("roadmsg").textContent = shown.length ? "" : (active ? "Nothing close by yet. Keep driving!" : "");
-  $("pins").innerHTML = shown.map(({p, r}, i) => {
-    const ahead = r.along ?? r.d;
-    const top = Math.max(30, (h - 80) * (1 - ahead/maxAhead)) - i*2;
-    const cls = r.side === "left" ? "l" : r.side === "right" ? "r" : r.side === "ahead" ? "a" : (i % 2 ? "l" : "r");
-    return `<div class="pin ${cls}" style="top:${top.toFixed(0)}px">${esc(p.name.replace(/^the /,"The "))}<small>${esc(shortDistance(ahead))}${p.source === "curated" ? " · story" : ""}</small></div>`;
-  }).join("");
-}
-function renderNow(){
-  $("now").hidden = !current;
-  if (!current) return;
-  $("nowTitle").textContent = current.title;
-  $("nowText").textContent = current.text;
-}
-function renderLog(){
-  $("log").innerHTML = log.length ? log.map(n => `<article><h4>${esc(n.title)}<time>${esc(n.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}))}</time></h4><p>${esc(n.text)}</p>${n.url ? `<p><a href="${esc(n.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>` : ""}</article>`).join("")
-                                  : `<p class="note">Nothing yet.</p>`;
-}
+// ---------- Settings, log, buttons ----------
 function renderButtons(){
   $("go").textContent = active ? "End trip" : "Start trip";
   $("go").classList.toggle("on", active);
-  $("sim").hidden = active;
+  $("sim").textContent = active ? "Replay" : "Test drive";
+}
+function renderWho(){
+  const themes = prefs.themes.length === THEMES.length ? "all themes" : `${prefs.themes.length} themes`;
+  $("who").textContent = `${ageInfo()[1]} · ${themes} · ${FREQ[prefs.freq].label}`;
+}
+function renderLog(){
+  $("log").innerHTML = log.length ? log.map(n => `<article>${n.img ? `<img src="${esc(n.img)}" alt="">` : "<span></span>"}<div><h3>${esc(n.title)}<time>${esc(n.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}))}</time></h3><p>${esc(n.text)}</p>${n.url ? `<p><a href="${esc(n.url)}" target="_blank" rel="noopener">Read more</a></p>` : ""}</div></article>`).join("")
+                                  : `<p class="note">Nothing yet.</p>`;
 }
 function chips(id, options, isOn, onTap){
   $(id).innerHTML = options.map(([v,label]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${isOn(v)}">${esc(label)}</button>`).join("");
-  $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; onTap(b.dataset.v); save(); renderSettings(); renderRoad(); };
+  $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; onTap(b.dataset.v); save(); renderSettings(); drawMarkers(); };
 }
 function renderSettings(){
   chips("ages", AGES, v => prefs.age === v, v => prefs.age = v);
   chips("themes", THEMES, v => prefs.themes.includes(v), v => prefs.themes = prefs.themes.includes(v) ? prefs.themes.filter(t => t !== v) : [...prefs.themes, v]);
   chips("freqs", Object.entries(FREQ).map(([k,f]) => [k,f.label]), v => prefs.freq === v, v => prefs.freq = v);
-  chips("units", [["imperial","Miles"],["metric","Kilometers"]], v => prefs.units === v, v => prefs.units = v);
+  chips("units", [["imperial","Miles"],["metric","Kilometers"]], v => prefs.units === v, v => { prefs.units = v; drawTicks(); });
   chips("sources", [["wiki","Include Wikipedia places"]], () => prefs.wiki, () => prefs.wiki = !prefs.wiki);
+  chips("voiceMode", [["natural","Natural (recorded)"],["phone","Phone voice"]], v => prefs.voiceMode === v, v => prefs.voiceMode = v);
+  $("voiceNote").textContent = prefs.voiceMode === "natural"
+    ? "Hand-written stories play in a recorded natural voice. Wikipedia stories use the phone voice below."
+    : "Everything is read by the phone voice below.";
   $("lead").value = prefs.lead; $("leadVal").textContent = prefs.lead;
   $("rate").value = prefs.rate;
+  renderWho();
 }
 $("lead").addEventListener("input", e => { prefs.lead = Number(e.target.value); $("leadVal").textContent = prefs.lead; save(); });
 $("rate").addEventListener("input", e => { prefs.rate = Number(e.target.value); save(); });
-$("rate").addEventListener("change", () => speak("Coming up on your right, in about half a mile: something worth seeing."));
+$("voicePick").addEventListener("change", e => { prefs.voiceURI = e.target.value; save(); });
+$("previewVoice").addEventListener("click", () => { stopVoice(); speakText("Coming up on your right, in about half a mile: the Delaware Memorial Bridge. Two giant bridges, side by side, like twins."); });
 $("go").addEventListener("click", () => active ? stopTrip() : startTrip(false));
-$("sim").addEventListener("click", () => startTrip(true));
-$("replay").addEventListener("click", () => current && speak(current.text));
-$("skip").addEventListener("click", () => "speechSynthesis" in window && speechSynthesis.cancel());
+$("sim").addEventListener("click", () => active ? $("replay").click() : startTrip(true));
+$("who").addEventListener("click", () => $("settings").hidden = false);
+$("openSettings").addEventListener("click", () => $("settings").hidden = false);
+$("closeSettings").addEventListener("click", () => $("settings").hidden = true);
+$("openLog").addEventListener("click", () => $("logsheet").hidden = false);
+$("closeLog").addEventListener("click", () => $("logsheet").hidden = true);
 
-renderSettings(); renderButtons();
+// ---------- Boot ----------
+drawTicks(); drawTape(); setSpeed(0); setHeading(null); renderSettings(); renderButtons(); initMap();
+fetch("data/curated_pois.json").then(r => r.json()).then(list => {
+  for (const p of list) pois.set(p.id, {...p, pos:{lat:p.coordinate.latitude, lon:p.coordinate.longitude}});
+  drawMarkers();
+}).catch(e => showErr("Couldn't load the stories: " + e.message));
 }
 </script>
 </body>

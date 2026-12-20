@@ -64,4 +64,8 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 
 ## Web version (no Xcode needed)
 
-`docs/index.html` is a single-page version of the guide for iPhone Safari: GPS, the same trigger rules, age and theme filters, Wikipedia, spoken narration, and a **Test drive** button that simulates the Battle Road. Serve it over HTTPS (for example GitHub Pages from `/docs`). Safari only talks while the page is open and the screen is on; the page keeps the screen awake while a trip runs. The curated stories are inlined in the page, so keep them in sync with `RoadtripGuide/Resources/curated_pois.json`.
+`docs/` is a phone web app for iPhone Safari, served by GitHub Pages: a night-drive cockpit (speedometer, heading tape, trip stats), a live dark map with upcoming stops, and story cards with photos from Wikipedia. It uses the same trigger rules, age and theme filters, and Wikipedia source as the iOS app, and **Test drive** simulates I-95 from Baltimore to Delaware.
+
+- **Natural voice:** hand-written stories play pre-recorded neural narration from `docs/audio/` (rendered with the open Kokoro model, voice `af_heart`). Wikipedia stories use the best voice installed on the phone.
+- **Rebuild after editing stories:** render any new clips, then run `python3 tools/build_web.py`, which copies `curated_pois.json` into `docs/data/` and flags which stories have audio.
+- **Keep the screen on:** Safari only talks while the page is open and the screen is on, so the page keeps the screen awake during a trip.
