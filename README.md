@@ -61,3 +61,7 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 - **CarPlay**: an audio app with Now Playing controls.
 - **Kid mode extras**: "I spy" prompts, trivia questions with the answer a minute later, and a passport of places you've passed.
 - **Voices**: Personal Voice or premium voices, and a mute schedule.
+
+## Web version (no Xcode needed)
+
+`docs/index.html` is a single-page version of the guide for iPhone Safari: GPS, the same trigger rules, age and theme filters, Wikipedia, spoken narration, and a **Test drive** button that simulates the Battle Road. Serve it over HTTPS (for example GitHub Pages from `/docs`). Safari only talks while the page is open and the screen is on; the page keeps the screen awake while a trip runs. The curated stories are inlined in the page, so keep them in sync with `RoadtripGuide/Resources/curated_pois.json`.

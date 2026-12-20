@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1d20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Roadtrip Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Night-drive palette in both themes: less glare in the car. */
+:root{color-scheme:dark;--bg:#1b1d20;--road:#2b2e33;--line:#4a4e55;--ink:#f3f3f0;--dim:#a9adb3;--sign:#ffc629;--signink:#16181a;--go:#2fbf71;--stop:#e5484d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+main{max-width:720px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 0 8px}
+h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.01em}
+h2{font-size:18px;font-weight:800;margin:28px 0 10px}
+#status{font-size:14px;color:var(--dim);text-align:right}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+/* Road view */
+#roadview{position:relative;height:min(46vh,380px);background:var(--road);border-radius:18px;overflow:hidden;margin-top:4px}
+#roadview .lane{position:absolute;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;background:repeating-linear-gradient(var(--sign) 0 26px,transparent 26px 52px);opacity:.75}
+#roadview .edge{position:absolute;top:0;bottom:0;width:4px;background:var(--ink);opacity:.35}
+#roadview .edge.l{left:28%}#roadview .edge.r{right:28%}
+#car{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:34px}
+.pin{position:absolute;max-width:30%;font-size:13px;line-height:1.2;background:var(--ink);color:var(--signink);padding:6px 8px;border-radius:8px;font-weight:600;transform:translateY(-50%)}
+.pin small{display:block;font-weight:400;color:#555}
+.pin.l{left:6px}.pin.r{right:6px}.pin.a{left:50%;transform:translate(-50%,-50%);max-width:40%}
+#roadmsg{position:absolute;inset:auto 0 60px;text-align:center;color:var(--dim);font-size:14px;padding:0 20%}
+/* Current story: a road sign */
+#now{background:var(--sign);color:var(--signink);border-radius:18px;padding:18px;margin-top:14px}
+#now h3{margin:0 0 6px;font-size:24px;line-height:1.1;font-weight:800}
+#now p{margin:0;font-size:17px}
+#now .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+#now button{background:var(--signink);color:var(--sign);font-weight:600}
+#main{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+#go{flex:1 1 200px;font-size:20px;font-weight:800;min-height:60px;background:var(--go);color:#06210f}
+#go.on{background:var(--stop);color:#fff}
+#sim{flex:0 1 auto;background:var(--road);color:var(--ink)}
+#err{color:#ff9a9d;font-size:15px;margin:10px 0 0}
+/* Settings */
+fieldset{border:0;padding:0;margin:0 0 18px}
+legend{font-weight:800;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:var(--road);color:var(--ink);font-size:15px;padding:8px 14px}
+.chips button[aria-pressed=true]{background:var(--sign);color:var(--signink);font-weight:600}
+label.range{display:block;margin-bottom:12px}
+input[type=range]{width:100%;accent-color:var(--sign);height:32px}
+.note{font-size:14px;color:var(--dim)}
+details{background:var(--road);border-radius:14px;padding:4px 16px;margin-top:22px}
+summary{font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center;cursor:pointer}
+details[open]{padding-bottom:16px}
+#log article{border-top:1px solid var(--line);padding:12px 0}
+#log h4{margin:0;font-size:16px}
+#log time{color:var(--dim);font-size:13px;margin-left:6px;font-weight:400}
+#log p{margin:4px 0 0;font-size:15px;color:var(--dim)}
+#log a{color:var(--sign)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Roadtrip Guide</h1>
+    <div id="status">Not started</div>
+  </header>
+
+  <section id="roadview" aria-label="Places coming up">
+    <div class="edge l"></div><div class="lane"></div><div class="edge r"></div>
+    <div id="pins"></div>
+    <div id="roadmsg">Start a trip and places will appear on the road as you approach them.</div>
+    <svg id="car" viewBox="0 0 34 56" aria-hidden="true"><rect x="3" y="2" width="28" height="52" rx="9" fill="#2fbf71"/><rect x="7" y="12" width="20" height="11" rx="3" fill="#0d3b22"/><rect x="7" y="36" width="20" height="8" rx="3" fill="#0d3b22"/></svg>
+  </section>
+
+  <section id="now" hidden aria-live="polite">
+    <h3 id="nowTitle"></h3>
+    <p id="nowText"></p>
+    <div class="row">
+      <button id="replay">Replay</button>
+      <button id="skip">Skip</button>
+    </div>
+  </section>
+
+  <div id="main">
+    <button id="go">Start trip</button>
+    <button id="sim">Test drive</button>
+  </div>
+  <p id="err" hidden></p>
+  <p class="note">Keep this page open with the screen on. Safari stops talking if you switch apps or lock the phone.</p>
+
+  <details id="settings" open>
+    <summary>Who's listening, and what about</summary>
+    <fieldset><legend>Youngest listener</legend><div class="chips" id="ages"></div>
+      <p class="note">Stories are picked and worded for the youngest person in the car.</p></fieldset>
+    <fieldset><legend>Themes</legend><div class="chips" id="themes"></div></fieldset>
+    <fieldset><legend>How often</legend><div class="chips" id="freqs"></div></fieldset>
+    <label class="range">Heads-up: about <b id="leadVal"></b> seconds before passing
+      <input type="range" id="lead" min="15" max="90" step="5"></label>
+    <label class="range">Speaking speed
+      <input type="range" id="rate" min="0.7" max="1.3" step="0.05"></label>
+    <fieldset><legend>Distances</legend><div class="chips" id="units"></div></fieldset>
+    <fieldset><legend>Sources</legend><div class="chips" id="sources"></div>
+      <p class="note">Hand-picked stories are always on. Wikipedia covers everywhere, but its age filtering is only keyword rules.</p></fieldset>
+  </details>
+
+  <h2>Heard on this trip</h2>
+  <div id="log"><p class="note">Nothing yet.</p></div>
+</main>
+
+<script>
+{
+// ---------- Data ----------
+const CURATED = [{"id": "lexington-battle-green", "name": "Lexington Battle Green", "coordinate": {"latitude": 42.4494, "longitude": -71.2306}, "kind": "historicSite", "themes": ["history", "military"], "minAge": 0, "year": 1775, "summary": "On April 19, 1775, about 77 local militiamen under Captain John Parker gathered here as British regulars marched toward Concord. A shot rang out, and to this day no one knows who fired first. Eight colonists were killed. These were the opening shots of the American Revolutionary War.", "kidSummary": "Way back in 1775, this grassy park is where the very first shots of the American Revolution were fired. That's the war that turned thirteen colonies into the United States!", "reachMeters": 1200, "priority": 5, "source": "curated"}, {"id": "paul-revere-capture-site", "name": "the Paul Revere Capture Site", "coordinate": {"latitude": 42.4509, "longitude": -71.2826}, "kind": "historicSite", "themes": ["history"], "minAge": 0, "year": 1775, "summary": "In the early hours of April 19, 1775, a British patrol stopped Paul Revere, William Dawes, and Dr. Samuel Prescott on this road. Prescott jumped his horse over a wall and got away to warn Concord. Revere was held for a while, then let go \u2014 but the soldiers kept his horse.", "kidSummary": "Paul Revere rode through the night to warn everyone that British soldiers were coming. Right around here he got caught! His friend Dr. Prescott escaped and finished the ride. Revere had to walk home, because the soldiers kept his horse.", "reachMeters": 800, "priority": 4, "source": "curated"}, {"id": "orchard-house", "name": "Orchard House", "coordinate": {"latitude": 42.4586, "longitude": -71.3375}, "kind": "landmark", "themes": ["artsAndLiterature", "architecture", "history"], "minAge": 0, "year": 1868, "summary": "This brown clapboard house was the Alcott family home. In 1868, at a small desk her father built between two windows, Louisa May Alcott wrote Little Women, a novel based on her own life with her three sisters.", "kidSummary": "In this house, a writer named Louisa May Alcott wrote a famous book called Little Women, all about growing up with her three sisters.", "reachMeters": 300, "priority": 3, "source": "curated"}, {"id": "walden-pond", "name": "Walden Pond", "coordinate": {"latitude": 42.439, "longitude": -71.3381}, "kind": "natural", "themes": ["nature", "artsAndLiterature", "geology"], "minAge": 0, "year": 1845, "summary": "From 1845 to 1847, Henry David Thoreau lived in a one-room cabin he built near the shore of this pond, to see how simply a person could live. His book Walden came out in 1854. The pond is a kettle hole, left behind when a chunk of glacier ice melted at the end of the last ice age.", "kidSummary": "A writer named Henry David Thoreau built a tiny cabin by this pond and lived in the woods for two years. And the pond itself was made by a giant chunk of melting glacier ice, thousands of years ago!", "reachMeters": 2500, "priority": 4, "source": "curated"}, {"id": "old-north-bridge", "name": "the Old North Bridge", "coordinate": {"latitude": 42.4688, "longitude": -71.3511}, "kind": "landmark", "themes": ["history", "military", "artsAndLiterature"], "minAge": 0, "year": 1775, "summary": "On April 19, 1775, colonial militia met British troops at this bridge, and for the first time they were ordered to fire back. Ralph Waldo Emerson later called it the shot heard round the world, in his 1837 Concord Hymn. The Minute Man statue by the bridge is by Daniel Chester French, who later sculpted the Lincoln Memorial's Abraham Lincoln. Today's bridge is a replica.", "kidSummary": "At this wooden bridge in 1775, farmers and shopkeepers stood up to the British army. A poet later called it the shot heard round the world. Look for the statue of a farmer holding a musket and a plow!", "reachMeters": 500, "priority": 5, "source": "curated"}, {"id": "bunker-hill-monument", "name": "the Bunker Hill Monument", "coordinate": {"latitude": 42.3763, "longitude": -71.0608}, "kind": "landmark", "themes": ["history", "military", "architecture"], "minAge": 0, "year": 1775, "summary": "That 221-foot granite obelisk marks the Battle of Bunker Hill, fought on June 17, 1775 \u2014 mostly on Breed's Hill, where the monument actually stands. The British took the hill, but only after two failed charges and heavy losses. The monument was finished in 1843, and you can still climb its 294 steps.", "kidSummary": "See that tall stone tower? It's the Bunker Hill Monument, and it has 294 steps you can climb to the top! It marks a big battle from 1775. Fun fact: the battle was really fought on Breed's Hill, right next door.", "reachMeters": 2000, "priority": 5, "source": "curated"}];
+const THEMES = [["history","History"],["military","Battles & military"],["indigenousHistory","Indigenous history"],["nature","Nature & wildlife"],["geology","Geology & landscapes"],["architecture","Architecture"],["artsAndLiterature","Arts & literature"],["science","Science & engineering"],["music","Music"],["sportsAndRecreation","Sports & recreation"],["roadsideQuirky","Quirky roadside stops"]];
+const AGES = [["littleKids","Little kids (4–7)",5,true],["kids","Kids (8–12)",10,true],["teens","Teens (13–17)",15,false],["adults","Adults",18,false]];
+const FREQ = {chatty:{label:"Chatty",gap:45,minPri:1},balanced:{label:"Balanced",gap:120,minPri:2},quiet:{label:"Highlights only",gap:300,minPri:4}};
+const REACH = {landmark:600,historicSite:1500,natural:2000,town:3000,roadside:400};
+const VISIBLE = new Set(["landmark","natural","roadside"]);
+const DEFAULTS = {age:"adults",themes:THEMES.map(t=>t[0]),freq:"balanced",lead:40,rate:1,units:"imperial",wiki:true};
+
+let prefs = {...DEFAULTS};
+try { Object.assign(prefs, JSON.parse(localStorage.getItem("rg.prefs")||"{}")); } catch {}
+const save = () => { try { localStorage.setItem("rg.prefs", JSON.stringify(prefs)); } catch {} };
+
+const pois = new Map();
+for (const p of CURATED) pois.set(p.id, {...p, pos:{lat:p.coordinate.latitude, lon:p.coordinate.longitude}});
+
+// ---------- Geometry ----------
+const R = 6371000, rad = d => d*Math.PI/180, deg = r => r*180/Math.PI;
+const n360 = d => ((d%360)+360)%360, n180 = d => { const r = n360(d); return r > 180 ? r-360 : r; };
+function dist(a,b){ const dLat=rad(b.lat-a.lat), dLon=rad(b.lon-a.lon);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(h))); }
+function bearing(a,b){ const l1=rad(a.lat), l2=rad(b.lat), dl=rad(b.lon-a.lon);
+  return n360(deg(Math.atan2(Math.sin(dl)*Math.cos(l2), Math.cos(l1)*Math.sin(l2)-Math.sin(l1)*Math.cos(l2)*Math.cos(dl)))); }
+function dest(a,brg,d){ const ang=d/R, th=rad(brg), l1=rad(a.lat), o1=rad(a.lon);
+  const l2=Math.asin(Math.sin(l1)*Math.cos(ang)+Math.cos(l1)*Math.sin(ang)*Math.cos(th));
+  const o2=o1+Math.atan2(Math.sin(th)*Math.sin(ang)*Math.cos(l1), Math.cos(ang)-Math.sin(l1)*Math.sin(l2));
+  return {lat:deg(l2), lon:n180(deg(o2))}; }
+function relation(o,t,dir){
+  const d = dist(o,t);
+  if (dir == null) return {d, side:"around"};
+  const rel = n180(bearing(o,t)-dir), along = d*Math.cos(rad(rel)), cross = d*Math.sin(rad(rel));
+  let side;
+  if (along < -40 && Math.abs(cross) < Math.abs(along)) side = "behind";
+  else if (Math.abs(cross) <= 40) side = along >= 0 ? "ahead" : "behind";
+  else side = cross > 0 ? "right" : "left";
+  return {d, rel, along, cross, side};
+}
+
+// ---------- Trigger engine (same rules as the iOS app) ----------
+const engine = {announced:{}, last:null};
+const ageInfo = () => AGES.find(a => a[0] === prefs.age) || AGES[3];
+const reachOf = p => p.reachMeters || REACH[p.kind] || 600;
+function allows(p){
+  return p.minAge <= ageInfo()[2] && p.priority >= FREQ[prefs.freq].minPri
+    && (p.themes.length === 0 || p.themes.some(t => prefs.themes.includes(t)));
+}
+const direction = s => (s.speed >= 2.5 && s.course != null) ? s.course : null;
+function candidates(s){
+  const dir = direction(s), out = [];
+  for (const p of pois.values()) {
+    if (!allows(p)) continue;
+    const a = engine.announced[p.id];
+    if (a && s.t - a < 6*3600e3) continue;
+    const r = relation(s.pos, p.pos, dir), reach = reachOf(p);
+    if (dir != null) {
+      if (Math.abs(r.cross) > reach || r.along < -30) continue;
+      if (r.along / s.speed > prefs.lead) continue;
+    } else if (r.d > Math.min(reach, 300)) continue;
+    const tm = p.themes.filter(t => prefs.themes.includes(t)).length;
+    out.push({p, r, score: p.priority*10 + tm*3 - r.d/250});
+  }
+  return out.sort((a,b) => b.score - a.score);
+}
+function nextTrigger(s){
+  if (engine.last && s.t - engine.last < FREQ[prefs.freq].gap*1000) return null;
+  const c = candidates(s)[0];
+  if (!c) return null;
+  engine.announced[c.p.id] = s.t; engine.last = s.t;
+  return c;
+}
+
+// ---------- Words ----------
+function spokenDistance(m){
+  const fmt = v => { const r = Math.round(v*2)/2; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+  if (prefs.units === "imperial") {
+    const mi = m/1609.344;
+    if (mi < 0.1) return `${Math.max(50, Math.round(m*3.28084/50)*50)} feet`;
+    if (mi < 0.375) return "a quarter mile";
+    if (mi < 0.625) return "half a mile";
+    if (mi < 0.875) return "three quarters of a mile";
+    if (mi < 1.25) return "a mile";
+    return `${fmt(mi)} miles`;
+  }
+  if (m < 1000) return `${Math.max(50, Math.round(m/50)*50)} meters`;
+  return m/1000 < 1.25 ? "a kilometer" : `${fmt(m/1000)} kilometers`;
+}
+function shortDistance(m){
+  return prefs.units === "imperial" ? (m < 160 ? `${Math.round(m*3.28084/10)*10} ft` : `${(m/1609.344).toFixed(1)} mi`)
+                                    : (m < 1000 ? `${Math.round(m/10)*10} m` : `${(m/1000).toFixed(1)} km`);
+}
+function firstSentence(text){
+  const t = text.trim(); const re = /[.!?](\s|$)/g; let m;
+  while ((m = re.exec(t))) {
+    const s = t.slice(0, m.index+1), last = s.slice(0,-1).split(" ").pop() || "";
+    const abbr = t[m.index] === "." && last.length <= 3 && /^[A-Z]/.test(last);
+    if (!abbr && s.length >= 20) return s;
+  }
+  return t;
+}
+function compose({p, r}){
+  const kid = ageInfo()[3], name = p.name;
+  const ahead = r.along ?? r.d, dp = ahead > 200 ? `, in about ${spokenDistance(ahead)}` : "";
+  let intro;
+  if (p.kind === "town") intro = kid ? `We're coming into ${name}!` : `Coming up: ${name}.`;
+  else if (r.side === "left" || r.side === "right") {
+    intro = VISIBLE.has(p.kind)
+      ? (kid ? `Look out the ${r.side} window! That's ${name}.` : `Coming up on your ${r.side}${dp}: ${name}.`)
+      : (kid ? `Guess what? Just off to the ${r.side} is ${name}.` : `Off to your ${r.side}${dp}: ${name}.`);
+  } else if (r.side === "ahead") intro = kid ? `Look straight ahead! We're heading toward ${name}.` : `Straight ahead${dp}: ${name}.`;
+  else if (r.side === "behind") intro = kid ? `We just passed ${name}.` : `We've just passed ${name}.`;
+  else intro = kid ? `Right around here is ${name}.` : `You're near ${name}.`;
+  const body = kid ? (p.kidSummary || firstSentence(p.summary)) : p.summary;
+  return {title: name.replace(/^the /, s => "The "), text: `${intro} ${body}`, url: p.url, t: new Date()};
+}
+
+// ---------- Wikipedia ----------
+const KW = {
+  history:["historic","history","colonial","century","founded","settled","revolution","revolutionary","tavern","homestead","national historic","monument","memorial"],
+  military:["battle","battlefield","war","fort","militia","regiment","siege","army","soldiers","minutemen","minuteman"],
+  indigenousHistory:["tribe","tribal","native american","indigenous","indian reservation","mound","mounds","pueblo","first nations"],
+  nature:["park","forest","lake","pond","river","creek","wildlife","refuge","preserve","trail","falls","waterfall","bay","beach","wetland","marsh"],
+  geology:["mountain","mount","canyon","gorge","cliff","glacial","volcano","volcanic","cave","caves","butte","mesa","peak","summit","quarry","fossil","fossils"],
+  architecture:["church","cathedral","bridge","house","mansion","lighthouse","courthouse","architect","architecture","capitol","mill","covered bridge"],
+  artsAndLiterature:["author","writer","novelist","poet","museum","artist","painter","sculptor","novel","literary"],
+  science:["observatory","laboratory","dam","engineering","railroad","railway","canal","nasa","invention","inventor","telescope"],
+  music:["musician","singer","music","concert","jazz","blues","country music"],
+  sportsAndRecreation:["stadium","ballpark","arena","golf","ski","racetrack","speedway","hall of fame"],
+  roadsideQuirky:["roadside","world's largest","largest","giant","oddity","diner","amusement"],
+};
+const MATURE = ["massacre","murder","murdered","lynching","lynched","executed","execution","hanged","genocide","torture","tortured","rape","suicide","serial killer","brothel","assassination","assassinated","mass shooting"];
+const MODERATE = ["killed","casualties","died","death","deaths","battle","war","prison","wounded","shipwreck","disaster"];
+const TOWN = ["town in","city in","village in","census-designated place","neighborhood","unincorporated community","hamlet"];
+const SKIP = ["school","highway","road in","street in","station","apartment","office building","shopping","mall","company","hospital","radio","television","interchange"];
+function matchesAny(list, text){
+  const lower = text.toLowerCase(), words = new Set(lower.split(/[^a-z']+/));
+  return list.some(k => k.includes(" ") ? lower.includes(k) : words.has(k));
+}
+function wikiPOI(pg){
+  const c = pg.coordinates?.[0], ex = (pg.extract||"").trim(), desc = (pg.description||"").toLowerCase(), title = pg.title.toLowerCase();
+  if (!c || ex.length <= 40) return null;
+  if (/^(route|interstate) |list of| route /.test(title) || SKIP.some(k => desc.includes(k))) return null;
+  const text = `${pg.title} ${desc} ${ex}`;
+  const themes = Object.keys(KW).filter(t => matchesAny(KW[t], text));
+  const has = t => themes.includes(t);
+  const kind = TOWN.some(k => desc.includes(k)) ? "town" : has("roadsideQuirky") ? "roadside"
+    : (has("military") || has("indigenousHistory")) ? "historicSite" : (has("nature") || has("geology")) ? "natural"
+    : (has("history") && !has("architecture")) ? "historicSite" : "landmark";
+  const minAge = matchesAny(MATURE, pg.title+" "+ex) ? 13 : matchesAny(MODERATE, pg.title+" "+ex) ? 8 : 0;
+  return {id:`wiki-${pg.pageid}`, name:pg.title, pos:{lat:c.lat, lon:c.lon}, kind, themes: themes.length ? themes : ["history"],
+          minAge, summary: ex, priority: kind === "town" ? 1 : 2, source:"wikipedia", url: pg.fullurl};
+}
+let fetchCenter = null, fetching = false, lastAttempt = 0;
+async function maybeFetch(s){
+  if (!prefs.wiki || fetching || s.t - lastAttempt < 20000) return;
+  const dir = direction(s), center = dir != null ? dest(s.pos, dir, 4000) : s.pos;
+  if (fetchCenter && dist(fetchCenter, center) < 3000) return;
+  fetching = true; lastAttempt = s.t;
+  try {
+    const q = new URLSearchParams({action:"query",format:"json",formatversion:"2",origin:"*",generator:"geosearch",
+      ggscoord:`${center.lat}|${center.lon}`,ggsradius:"10000",ggslimit:"20",prop:"coordinates|description|extracts|info",
+      colimit:"max",inprop:"url",exintro:"1",explaintext:"1",exsentences:"4",exlimit:"20"});
+    const res = await fetch(`https://en.wikipedia.org/w/api.php?${q}`);
+    const data = await res.json();
+    for (const pg of data.query?.pages || []) { const p = wikiPOI(pg); if (p && !pois.has(p.id)) pois.set(p.id, p); }
+    for (const [id,p] of pois) if (p.source === "wikipedia" && dist(p.pos, s.pos) > 50000) pois.delete(id);
+    fetchCenter = center;
+  } catch (e) { console.warn("Wikipedia", e); }
+  fetching = false;
+}
+
+// ---------- Speech ----------
+let voice = null;
+function pickVoice(){
+  const vs = speechSynthesis.getVoices().filter(v => v.lang.startsWith("en"));
+  voice = vs.find(v => /enhanced|premium/i.test(v.name) && v.lang === "en-US") || vs.find(v => v.lang === "en-US") || vs[0] || null;
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text){
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = prefs.rate; u.lang = "en-US"; if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+const speaking = () => "speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending);
+
+// ---------- Trip ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let active = false, watchId = null, simTimer = null, anchor = null, lastState = null, current = null, wakeLock = null;
+const log = [];
+
+function onPosition(pos){
+  const c = pos.coords;
+  if (c.accuracy > 100) return;
+  const s = {pos:{lat:c.latitude, lon:c.longitude}, speed: c.speed ?? -1,
+             course: (c.heading != null && !isNaN(c.heading) && c.heading >= 0) ? c.heading : null, t: pos.timestamp};
+  if (anchor) {
+    const m = dist(anchor.pos, s.pos), dt = (s.t - anchor.t)/1000;
+    if (s.speed < 0 && dt > 0) s.speed = m/dt;
+    if (s.course == null && m > 20) s.course = bearing(anchor.pos, s.pos);
+  }
+  if (!anchor || dist(anchor.pos, s.pos) > 25 || s.t - anchor.t > 15000) anchor = s;
+  handle(s);
+}
+function handle(s){
+  lastState = s;
+  maybeFetch(s);
+  renderStatus(); renderRoad();
+  if (!active || speaking()) return;
+  const tr = nextTrigger(s);
+  if (!tr) return;
+  current = compose(tr);
+  log.unshift(current);
+  speak(current.text);
+  renderNow(); renderLog();
+}
+async function keepAwake(){
+  try { if (navigator.wakeLock && active) wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
+
+function startTrip(sim){
+  active = true; engine.announced = {}; engine.last = null; anchor = null;
+  $("err").hidden = true;
+  speak(ageInfo()[3] ? "Road trip guide is ready! Keep your eyes peeled." : "Roadtrip Guide is on. I'll point things out as we go.");
+  keepAwake();
+  if (sim) startSim();
+  else if (!navigator.geolocation) showErr("This browser can't share your location.");
+  else watchId = navigator.geolocation.watchPosition(onPosition, e => {
+    showErr(e.code === 1 ? "Location is blocked. On iPhone: Settings › Privacy & Security › Location Services › Safari Websites › While Using the App, then reload." : "Waiting for GPS… " + e.message);
+  }, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+  renderButtons(); renderStatus();
+}
+function stopTrip(){
+  active = false;
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; clearInterval(simTimer); simTimer = null;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  try { wakeLock?.release(); } catch {}
+  renderButtons(); renderStatus();
+}
+function showErr(msg){ $("err").textContent = msg; $("err").hidden = false; }
+
+// Test drive: Lexington center, past the Green, to the Old North Bridge along the Battle Road, at 3x speed.
+const ROUTE = [[42.45,-71.224,0],[42.4494,-71.231,40],[42.4466,-71.2405,100],[42.447,-71.256,190],[42.449,-71.27,275],[42.4509,-71.2826,350],[42.4518,-71.3,450],[42.456,-71.325,600],[42.4586,-71.337,675],[42.4604,-71.3489,745],[42.465,-71.3497,785],[42.4688,-71.3505,820]];
+function startSim(){
+  const base = Date.now(); let simT = 0; const speedUp = 3;
+  simTimer = setInterval(() => {
+    simT += speedUp;
+    const end = ROUTE[ROUTE.length-1][2];
+    if (simT >= end) { stopTrip(); return; }
+    let i = 0; while (ROUTE[i+1][2] < simT) i++;
+    const [aLat,aLon,aT] = ROUTE[i], [bLat,bLon,bT] = ROUTE[i+1], f = (simT-aT)/(bT-aT);
+    const a = {lat:aLat,lon:aLon}, b = {lat:bLat,lon:bLon};
+    handle({pos:{lat:aLat+(bLat-aLat)*f, lon:aLon+(bLon-aLon)*f}, speed: dist(a,b)/(bT-aT), course: bearing(a,b), t: base + simT*1000});
+  }, 1000);
+}
+
+// ---------- Rendering ----------
+const compass = d => ["N","NE","E","SE","S","SW","W","NW"][Math.round(n360(d)/45)%8];
+function renderStatus(){
+  const s = lastState;
+  if (!active) { $("status").textContent = simTimer ? "" : "Not started"; return; }
+  if (!s) { $("status").textContent = "Finding you…"; return; }
+  const sp = Math.max(0, s.speed), speed = prefs.units === "imperial" ? `${Math.round(sp*2.23694)} mph` : `${Math.round(sp*3.6)} km/h`;
+  const dir = direction(s);
+  $("status").textContent = `${simTimer ? "Test drive · " : ""}${speed}${dir != null ? " " + compass(dir) : ""} · ${pois.size} places`;
+}
+function renderRoad(){
+  const s = lastState, box = $("roadview");
+  if (!s) return;
+  const dir = direction(s), maxAhead = 3000, h = box.clientHeight;
+  const items = [];
+  for (const p of pois.values()) {
+    if (!allows(p)) continue;
+    const r = relation(s.pos, p.pos, dir);
+    if (dir != null) { if (r.along < 0 || r.along > maxAhead || Math.abs(r.cross) > reachOf(p)) continue; }
+    else if (r.d > 1500) continue;
+    items.push({p, r});
+  }
+  items.sort((a,b) => (a.r.along ?? a.r.d) - (b.r.along ?? b.r.d));
+  const shown = items.slice(0, 5);
+  $("roadmsg").textContent = shown.length ? "" : (active ? "Nothing close by yet. Keep driving!" : "");
+  $("pins").innerHTML = shown.map(({p, r}, i) => {
+    const ahead = r.along ?? r.d;
+    const top = Math.max(30, (h - 80) * (1 - ahead/maxAhead)) - i*2;
+    const cls = r.side === "left" ? "l" : r.side === "right" ? "r" : r.side === "ahead" ? "a" : (i % 2 ? "l" : "r");
+    return `<div class="pin ${cls}" style="top:${top.toFixed(0)}px">${esc(p.name.replace(/^the /,"The "))}<small>${esc(shortDistance(ahead))}${p.source === "curated" ? " · story" : ""}</small></div>`;
+  }).join("");
+}
+function renderNow(){
+  $("now").hidden = !current;
+  if (!current) return;
+  $("nowTitle").textContent = current.title;
+  $("nowText").textContent = current.text;
+}
+function renderLog(){
+  $("log").innerHTML = log.length ? log.map(n => `<article><h4>${esc(n.title)}<time>${esc(n.t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}))}</time></h4><p>${esc(n.text)}</p>${n.url ? `<p><a href="${esc(n.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>` : ""}</article>`).join("")
+                                  : `<p class="note">Nothing yet.</p>`;
+}
+function renderButtons(){
+  $("go").textContent = active ? "End trip" : "Start trip";
+  $("go").classList.toggle("on", active);
+  $("sim").hidden = active;
+}
+function chips(id, options, isOn, onTap){
+  $(id).innerHTML = options.map(([v,label]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${isOn(v)}">${esc(label)}</button>`).join("");
+  $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; onTap(b.dataset.v); save(); renderSettings(); renderRoad(); };
+}
+function renderSettings(){
+  chips("ages", AGES, v => prefs.age === v, v => prefs.age = v);
+  chips("themes", THEMES, v => prefs.themes.includes(v), v => prefs.themes = prefs.themes.includes(v) ? prefs.themes.filter(t => t !== v) : [...prefs.themes, v]);
+  chips("freqs", Object.entries(FREQ).map(([k,f]) => [k,f.label]), v => prefs.freq === v, v => prefs.freq = v);
+  chips("units", [["imperial","Miles"],["metric","Kilometers"]], v => prefs.units === v, v => prefs.units = v);
+  chips("sources", [["wiki","Include Wikipedia places"]], () => prefs.wiki, () => prefs.wiki = !prefs.wiki);
+  $("lead").value = prefs.lead; $("leadVal").textContent = prefs.lead;
+  $("rate").value = prefs.rate;
+}
+$("lead").addEventListener("input", e => { prefs.lead = Number(e.target.value); $("leadVal").textContent = prefs.lead; save(); });
+$("rate").addEventListener("input", e => { prefs.rate = Number(e.target.value); save(); });
+$("rate").addEventListener("change", () => speak("Coming up on your right, in about half a mile: something worth seeing."));
+$("go").addEventListener("click", () => active ? stopTrip() : startTrip(false));
+$("sim").addEventListener("click", () => startTrip(true));
+$("replay").addEventListener("click", () => current && speak(current.text));
+$("skip").addEventListener("click", () => "speechSynthesis" in window && speechSynthesis.cancel());
+
+renderSettings(); renderButtons();
+}
+</script>
+</body>
+</html>
