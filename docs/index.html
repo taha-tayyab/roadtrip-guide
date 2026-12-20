@@ -221,6 +221,8 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--
         <div class="voicerow"><select id="voicePick" aria-label="Phone voice"></select><button id="previewVoice">Preview</button></div>
         <p class="note">For Wikipedia stories (and everything, if you pick Phone voice), the page uses a voice installed on your phone. Better ones are free: open the iPhone Settings app › Accessibility › Spoken Content (Read & Speak on newer iOS) › Voices › English, download one marked Premium or Enhanced, such as Ava or Zoe, then reload this page and pick it here.</p>
       </fieldset>
+      <fieldset><legend>Music</legend><div class="chips" id="music"></div>
+        <p class="note">"Keep playing" asks iOS to play stories over your music instead of stopping it (iOS 16.4 or later). Your music may stay at full volume rather than getting quieter. In this mode the iPhone's silent switch mutes the guide, so leave it on ring.</p></fieldset>
       <label class="range">Speaking speed (phone voice)
         <input type="range" id="rate" min="0.7" max="1.3" step="0.05"></label>
       <fieldset><legend>Distances</legend><div class="chips" id="units"></div></fieldset>
@@ -245,7 +247,7 @@ const AGES = [["littleKids","Little kids (4–7)",5,true],["kids","Kids (8–12)
 const FREQ = {chatty:{label:"Chatty",gap:45,minPri:1},balanced:{label:"Balanced",gap:120,minPri:2},quiet:{label:"Highlights only",gap:300,minPri:4}};
 const REACH = {landmark:600,historicSite:1500,natural:2000,town:3000,roadside:400,crossing:2500};
 const VISIBLE = new Set(["landmark","natural","roadside","crossing"]);
-const DEFAULTS = {age:"adults",themes:THEMES.map(t=>t[0]),freq:"balanced",lead:40,rate:1,units:"imperial",wiki:true,voiceMode:"natural",voiceURI:""};
+const DEFAULTS = {age:"adults",themes:THEMES.map(t=>t[0]),freq:"balanced",lead:40,rate:1,units:"imperial",wiki:true,voiceMode:"natural",voiceURI:"",music:"mix"};
 // Wikipedia article for each hand-written stop, used for its photo and "Read more".
 const WIKI = {"lexington-battle-green":"Lexington Battle Green","paul-revere-capture-site":"Minute Man National Historical Park","orchard-house":"Orchard House","walden-pond":"Walden Pond","old-north-bridge":"Old North Bridge","bunker-hill-monument":"Bunker Hill Monument","reston-lake-anne":"Reston, Virginia","udvar-hazy":"Steven F. Udvar-Hazy Center","dulles-terminal":"Washington Dulles International Airport","falls-church":"The Falls Church","iwo-jima-memorial":"Marine Corps War Memorial","pentagon":"The Pentagon","washington-monument":"Washington Monument","us-capitol":"United States Capitol","potomac-legion-bridge":"American Legion Bridge","clara-barton-glen-echo":"Clara Barton National Historic Site","dc-temple":"Washington D.C. Temple","nih-bethesda":"National Institutes of Health","goddard":"Goddard Space Flight Center","takoma-park":"Takoma Park, Maryland","fitzgerald-grave":"F. Scott Fitzgerald","baltimore-stadiums":"Oriole Park at Camden Yards","fort-mchenry":"Fort McHenry","susquehanna":"Susquehanna River","delaware-line":"Delaware","pennsylvania-line":"Pennsylvania","delaware-memorial-bridge":"Delaware Memorial Bridge","phl-airport":"Philadelphia International Airport","philly-city-hall":"Philadelphia City Hall","independence-hall":"Independence Hall","ben-franklin-bridge":"Benjamin Franklin Bridge","rocky-steps":"Rocky Steps","maryland-state-house":"Maryland State House","naval-academy":"United States Naval Academy","trenton-battle":"Battle of Trenton","metlife-stadium":"MetLife Stadium","empire-state":"Empire State Building","one-wtc":"One World Trade Center","statue-of-liberty":"Statue of Liberty","newark-airport":"Newark Liberty International Airport","edison-lab-west-orange":"Thomas Edison National Historical Park","great-falls-paterson":"Great Falls of the Passaic River","rutgers-new-brunswick":"Rutgers University–New Brunswick","edison-tower-menlo-park":"Thomas Edison Center at Menlo Park","hadrosaurus-haddonfield":"Hadrosaurus","battleship-new-jersey":"USS New Jersey (BB-62)","cuomo-bridge":"Tappan Zee Bridge (2017–present)","gw-bridge":"George Washington Bridge","connecticut-line":"Connecticut","maritime-aquarium":"Maritime Aquarium at Norwalk","barnum-bridgeport":"Barnum Museum","yale":"Yale University","louis-lunch":"Louis' Lunch","pepes-wooster-street":"Frank Pepe Pizzeria Napoletana","mark-twain-house":"Mark Twain House","ct-capitol":"Connecticut State Capitol"};
 
@@ -253,6 +255,12 @@ let prefs = {...DEFAULTS};
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("rg.prefs")||"{}")); } catch {}
 const save = () => { try { localStorage.setItem("rg.prefs", JSON.stringify(prefs)); } catch {} };
 const $ = id => document.getElementById(id);
+// Audio Session API (Safari/WebKit 16.4+, so Chrome on iPhone too). "transient" = short
+// announcements over other audio; "playback" is the old default that stops the music.
+function applyAudioSession(){
+  try { if (navigator.audioSession) navigator.audioSession.type = prefs.music === "mix" ? "transient" : "playback"; } catch {}
+}
+applyAudioSession();
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pois = new Map();
 
@@ -721,6 +729,7 @@ async function keepAwake(){ try { if (navigator.wakeLock && active) wakeLock = a
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
 
 function startTrip(sim){
+  applyAudioSession();
   active = true; engine.announced = {}; engine.last = null; engine.lastTown = null; anchor = null; spokenStates.clear();
   trip.m = 0; trip.prev = null; trip.start = sim ? Date.now() : Date.now();
   $("idle").hidden = true; $("err").hidden = true;
@@ -787,6 +796,7 @@ function renderSettings(){
   chips("freqs", Object.entries(FREQ).map(([k,f]) => [k,f.label]), v => prefs.freq === v, v => prefs.freq = v);
   chips("units", [["imperial","Miles"],["metric","Kilometers"]], v => prefs.units === v, v => { prefs.units = v; drawTicks(); });
   chips("sources", [["wiki","Include Wikipedia places"]], () => prefs.wiki, () => prefs.wiki = !prefs.wiki);
+  chips("music", [["mix","Keep playing"],["pause","Pause it"]], v => prefs.music === v, v => { prefs.music = v; applyAudioSession(); });
   chips("voiceMode", [["natural","Natural (recorded)"],["phone","Phone voice"]], v => prefs.voiceMode === v, v => prefs.voiceMode = v);
   $("voiceNote").textContent = prefs.voiceMode === "natural"
     ? "Hand-written stories play in a recorded natural voice. Wikipedia stories use the phone voice below."
