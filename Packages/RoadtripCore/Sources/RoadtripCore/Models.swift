@@ -158,6 +158,21 @@ public enum POIKind: String, Codable, Sendable {
     }
 }
 
+/// Whether a place can actually be seen from the road we drive on.
+public enum Visibility: String, Codable, Sendable {
+    case yes, no
+    /// Hidden by leaves in summer; visible roughly November through April.
+    case seasonal
+
+    public func isVisible(on date: Date, calendar: Calendar = .current) -> Bool {
+        switch self {
+        case .yes: return true
+        case .no: return false
+        case .seasonal: return [11, 12, 1, 2, 3, 4].contains(calendar.component(.month, from: date))
+        }
+    }
+}
+
 public enum POISource: String, Codable, Sendable {
     case curated, wikipedia
 }
@@ -185,11 +200,19 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
     public var pageID: Int?
     /// For towns from Wikipedia: what to say instead of census boilerplate. Loaded on demand.
     public var townFacts: TownFacts?
+    /// Hand-checked: can you see it from the road? Stored as "visible" in curated_pois.json.
+    public var visibility: Visibility?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, coordinate, kind, themes, minAge, year, summary, kidSummary, reachMeters,
+             priority, source, url, pageID, townFacts
+        case visibility = "visible"
+    }
 
     public init(id: String, name: String, coordinate: Coordinate, kind: POIKind, themes: Set<Theme>,
                 minAge: Int = 0, year: Int? = nil, summary: String, kidSummary: String? = nil,
                 reachMeters: Double? = nil, priority: Int = 2, source: POISource = .curated, url: URL? = nil,
-                pageID: Int? = nil, townFacts: TownFacts? = nil) {
+                pageID: Int? = nil, townFacts: TownFacts? = nil, visibility: Visibility? = nil) {
         self.id = id
         self.name = name
         self.coordinate = coordinate
@@ -205,9 +228,16 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
         self.url = url
         self.pageID = pageID
         self.townFacts = townFacts
+        self.visibility = visibility
     }
 
     public var reach: Double { reachMeters ?? kind.defaultReach }
+
+    /// Only say "look" or "you'll see" for places marked visible from the road.
+    /// Unmarked places (all of Wikipedia) count as hidden: we only know they're nearby.
+    public func isVisible(on date: Date) -> Bool {
+        visibility?.isVisible(on: date) ?? false
+    }
 }
 
 public struct UserPreferences: Codable, Equatable, Sendable {
@@ -237,4 +267,6 @@ public struct Narration: Identifiable, Codable, Equatable, Sendable {
     public var text: String
     public var timestamp: Date
     public var sourceURL: URL?
+    /// Recorded audio to play instead of the phone's voice: file names (no extension) in the app's audio folder.
+    public var clips: [String]? = nil
 }

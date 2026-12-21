@@ -5,3 +5,4 @@ RoadtripGuide/Info.plist
 DerivedData/
 xcuserdata/
 .DS_Store
+__pycache__/

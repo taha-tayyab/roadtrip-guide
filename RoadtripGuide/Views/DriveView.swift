@@ -59,7 +59,21 @@ struct DriveView: View {
 
     private var bottomPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let narration = trip.current {
+            if let drive = trip.replayingDrive {
+                Label("Replaying \(drive)", systemImage: "play.circle")
+                    .font(.footnote.bold())
+                    .foregroundStyle(.orange)
+            }
+
+            if let until = trip.quietUntil {
+                HStack {
+                    Label("Quiet until \(until.formatted(date: .omitted, time: .shortened))", systemImage: "moon.zzz")
+                        .font(.headline)
+                    Spacer()
+                    Button("Resume", systemImage: "speaker.wave.2") { trip.resume() }
+                        .buttonStyle(.bordered)
+                }
+            } else if let narration = trip.current, trip.isActive {
                 Text(narration.title)
                     .font(.headline)
                 Text(narration.text)
@@ -77,22 +91,60 @@ struct DriveView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if trip.isActive {
+                Text(statusText)
+                    .font(.caption)
+                    .foregroundStyle(trip.repository.lastError == nil ? Color.secondary : Color.red)
+            }
+
             HStack {
                 if let state = trip.location.lastState, trip.isActive {
                     Text(speedText(state.speed))
                         .font(.title3.monospacedDigit().bold())
                 }
                 Spacer()
-                Button {
-                    trip.isActive ? trip.stop() : trip.start()
-                } label: {
-                    Label(trip.isActive ? "End trip" : "Start trip",
-                          systemImage: trip.isActive ? "stop.fill" : "car.fill")
-                        .frame(minWidth: 140)
+                if trip.isActive && trip.quietUntil == nil {
+                    Menu {
+                        Button("15 minutes") { trip.quiet(minutes: 15) }
+                        Button("30 minutes") { trip.quiet(minutes: 30) }
+                        Button("1 hour") { trip.quiet(minutes: 60) }
+                    } label: {
+                        Label("Quiet", systemImage: "moon.zzz")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(trip.isActive ? .red : .green)
-                .controlSize(.large)
+                if trip.isActive {
+                    Button { trip.stop() } label: {
+                        Label("End trip", systemImage: "stop.fill").frame(minWidth: 110)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .controlSize(.large)
+                } else if trip.heardCount > 0 {
+                    Button("New trip") { trip.start(newTrip: true) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                    Button { trip.start() } label: {
+                        Label("Continue", systemImage: "car.fill").frame(minWidth: 110)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .controlSize(.large)
+                } else {
+                    Button { trip.start() } label: {
+                        Label("Start trip", systemImage: "car.fill").frame(minWidth: 140)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .controlSize(.large)
+                }
+            }
+
+            if !trip.isActive && trip.heardCount > 0 {
+                Text("Continue skips the \(trip.heardCount) places you've already heard about. New trip starts fresh.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             if trip.location.authorization == .denied || trip.location.authorization == .restricted {
@@ -103,6 +155,15 @@ struct DriveView: View {
         }
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    /// One line on whether the guide can find places, so a failed lookup never looks like plain silence.
+    private var statusText: String {
+        let repo = trip.repository
+        if !trip.preferences.value.includeWikipedia { return "Hand-written stories only" }
+        if let error = repo.lastError { return "Can't reach Wikipedia: \(error)" }
+        guard let at = repo.lastLookupAt else { return "Looking for places nearby…" }
+        return "\(repo.lastLookupCount) places found nearby · checked \(at.formatted(date: .omitted, time: .shortened))"
     }
 
     private func speedText(_ metersPerSecond: Double) -> String {

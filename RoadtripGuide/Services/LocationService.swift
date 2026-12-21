@@ -9,6 +9,8 @@ import RoadtripCore
 final class LocationService: NSObject, CLLocationManagerDelegate {
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     private(set) var lastState: VehicleState?
+    /// True while a recorded drive is being played back instead of real GPS.
+    private(set) var isReplaying = false
 
     /// Called on the main actor for every accepted fix.
     @ObservationIgnored var onUpdate: ((VehicleState) -> Void)?
@@ -16,6 +18,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private var previous: CLLocation?
     @ObservationIgnored private var compassHeading: Double?
+    @ObservationIgnored private var replayTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -45,10 +48,41 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func stop() {
+        replayTask?.cancel()
+        replayTask = nil
+        isReplaying = false
         manager.stopUpdatingLocation()
         manager.stopUpdatingHeading()
         manager.allowsBackgroundLocationUpdates = false
         previous = nil
+    }
+
+    /// Feeds a recorded drive through the same path as live GPS, `speedFactor` times faster than it
+    /// happened. Holds still while `pauseWhile` is true (e.g. while a story plays), like the web test drive.
+    func replay(_ states: [VehicleState], speedFactor: Double,
+                pauseWhile: @escaping @MainActor () -> Bool,
+                onFinish: @escaping @MainActor () -> Void) {
+        stop()
+        isReplaying = true
+        replayTask = Task { [weak self] in
+            var previous: Date?
+            for state in states {
+                if let previous {
+                    let wait = state.timestamp.timeIntervalSince(previous) / max(speedFactor, 0.1)
+                    if wait > 0 { try? await Task.sleep(for: .seconds(min(wait, 10))) }
+                }
+                while pauseWhile(), !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+                guard !Task.isCancelled, let self else { return }
+                previous = state.timestamp
+                self.lastState = state
+                self.onUpdate?(state)
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.isReplaying = false
+            onFinish()
+        }
     }
 
     // MARK: - CLLocationManagerDelegate

@@ -36,8 +36,9 @@ public struct TriggerConfig: Sendable {
     public var minMovingSpeed: Double = 2.5
     /// When stopped, mention POIs within this radius.
     public var stationaryRadius: Double = 300
-    /// Don't re-announce the same POI within this window.
-    public var repeatAfterSeconds: Double = 6 * 3600
+    /// Don't re-announce the same POI within this window. Unlimited by default: a place is
+    /// told once per trip, including the drive home, until the trip is reset.
+    public var repeatAfterSeconds: Double = .infinity
     /// Still announce a POI we're just passing (meters behind abeam).
     public var passedTolerance: Double = 30
     /// At most one Wikipedia town in this window, so a string of small places doesn't crowd out landmarks.
@@ -117,6 +118,11 @@ public struct TriggerEngine: Sendable {
         announced[poi.id] = date
         lastNarrationAt = date
         if poi.kind == .town { lastTownAt = date }
+    }
+
+    /// Carry on a trip saved earlier (e.g. after the app restarts, or on the drive home).
+    public mutating func restore(announced saved: [String: Date]) {
+        announced = saved
     }
 
     public mutating func reset() {

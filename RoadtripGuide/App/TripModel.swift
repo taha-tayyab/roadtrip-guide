@@ -14,51 +14,136 @@ final class TripModel {
     private(set) var isActive = false
     private(set) var current: Narration?
     private(set) var log: [Narration] = []
+    /// Stories stay quiet until this time (the Quiet button).
+    private(set) var quietUntil: Date?
+    /// Name of the recorded drive being replayed, if any.
+    private(set) var replayingDrive: String?
+
+    /// Places already told on this trip. They won't come up again, even on the drive home,
+    /// until someone starts a new trip.
+    var heardCount: Int { engine.announced.count }
 
     @ObservationIgnored private var engine = TriggerEngine()
     /// Remembers which states have been named this trip.
     @ObservationIgnored private let tidier = GeoTidier()
+    @ObservationIgnored private let recorder = DriveRecorder()
+    /// The real trip's memory, set aside while a recorded drive replays.
+    @ObservationIgnored private var savedEngine: TriggerEngine?
+    @ObservationIgnored private var savedLog: [Narration] = []
+
+    private static let tripKey = "trip.v1"
+
+    private struct SavedTrip: Codable {
+        var announced: [String: Date]
+        var log: [Narration]
+    }
 
     init() {
         location.onUpdate = { [weak self] state in self?.handle(state) }
+        if let data = UserDefaults.standard.data(forKey: Self.tripKey),
+           let saved = try? JSONDecoder().decode(SavedTrip.self, from: data) {
+            engine.restore(announced: saved.announced)
+            log = saved.log
+        }
     }
 
-    func start() {
-        isActive = true
-        engine.reset()
-        tidier.reset()
-        narrator.rate = preferences.value.speechRate
+    /// Starts listening. `newTrip` forgets which places were already told.
+    func start(newTrip: Bool = false) {
+        if newTrip { forgetTrip() }
+        beginTrip()
+        recorder.begin()
         location.start()
-        narrator.speak(preferences.value.ageBand.usesKidText
-                       ? "Road trip guide is ready! Keep your eyes peeled."
-                       : "Roadtrip Guide is on. I'll point things out as we go.")
     }
 
     func stop() {
         isActive = false
+        quietUntil = nil
         narrator.stop()
         location.stop()
+        recorder.finish()
+        if replayingDrive != nil {
+            replayingDrive = nil
+            if let savedEngine { engine = savedEngine }
+            savedEngine = nil
+            log = savedLog
+            current = log.first
+        }
+        save()
+    }
+
+    /// Clears the list of places already told, and the trip log.
+    func forgetTrip() {
+        let config = engine.config
+        engine = TriggerEngine(config: config)
+        log = []
+        current = nil
+        save()
+    }
+
+    /// Plays a recorded drive through the guide, `speedFactor` times faster. Uses a fresh memory,
+    /// so a replay neither repeats nor uses up the real trip's stories.
+    func replayDrive(_ url: URL, speedFactor: Double) {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        let states = GPX.states(from: GPX.densify(GPX.parse(text)))
+        guard !states.isEmpty else { return }
+        if isActive { stop() }
+        savedEngine = engine
+        savedLog = log
+        engine = TriggerEngine(config: engine.config)
+        log = []
+        current = nil
+        replayingDrive = url.deletingPathExtension().lastPathComponent
+        beginTrip()
+        location.replay(states, speedFactor: speedFactor,
+                        pauseWhile: { [weak self] in self?.narrator.isSpeaking ?? false },
+                        onFinish: { [weak self] in self?.stop() })
     }
 
     func replay() {
         guard let current else { return }
-        narrator.speak(current.text)
+        narrator.say(current.text, clips: current.clips)
     }
 
     func skip() {
         narrator.stop()
     }
 
+    func quiet(minutes: Int) {
+        quietUntil = Date().addingTimeInterval(Double(minutes) * 60)
+        narrator.stop()
+    }
+
+    func resume() {
+        quietUntil = nil
+    }
+
     func previewVoice() {
         narrator.rate = preferences.value.speechRate
-        narrator.speak("Coming up on your right, in about half a mile: something worth seeing.")
+        narrator.say("Coming up on your right, in about half a mile: something worth seeing.")
+    }
+
+    private func beginTrip() {
+        isActive = true
+        quietUntil = nil
+        tidier.reset()
+        narrator.rate = preferences.value.speechRate
+        let kid = preferences.value.ageBand.usesKidText
+        narrator.say(kid ? "Road trip guide is ready! Keep your eyes peeled."
+                         : "Roadtrip Guide is on. I'll point things out as we go.",
+                     clips: [kid ? "greet.k" : "greet.a"])
     }
 
     private func handle(_ state: VehicleState) {
         let prefs = preferences.value
         Task { await repository.refreshIfNeeded(state: state, preferences: prefs) }
 
-        guard isActive, !narrator.isSpeaking else { return }
+        guard isActive else { return }
+        if replayingDrive == nil { recorder.add(state) }
+        if let quietUntil {
+            guard Date() >= quietUntil else { return }
+            self.quietUntil = nil
+        }
+        guard !narrator.isSpeaking else { return }
 
         engine.config.minGapSeconds = prefs.frequency.minGapSeconds
         engine.config.leadTimeSeconds = prefs.leadTimeSeconds
@@ -68,6 +153,15 @@ final class TripModel {
         current = narration
         log.insert(narration, at: 0)
         narrator.rate = prefs.speechRate
-        narrator.speak(narration.text)
+        narrator.say(narration.text, clips: narration.clips)
+        if replayingDrive == nil { save() }
+    }
+
+    private func save() {
+        guard replayingDrive == nil else { return }
+        let trip = SavedTrip(announced: engine.announced, log: Array(log.prefix(300)))
+        if let data = try? JSONEncoder().encode(trip) {
+            UserDefaults.standard.set(data, forKey: Self.tripKey)
+        }
     }
 }

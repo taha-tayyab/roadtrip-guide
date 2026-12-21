@@ -22,7 +22,7 @@ open RoadtripGuide.xcodeproj
 
 Set your Team under Signing & Capabilities, then run on a simulator or an iPhone.
 
-**Test a drive at your desk:** start a trip in the simulator, then pick **Debug → Simulate Location → LexingtonToConcord**. The route follows the Battle Road from Lexington Green to the Old North Bridge, past the curated stops. Set *How often* to **Chatty** to hear more of them.
+**Test a drive at your desk:** open **Trip log → Recorded drives** and replay a drive at 1×, 4× or 8×. Every real trip is recorded there as a GPX file you can replay or share, and the Lexington→Concord sample route is included. A replay uses its own memory, so it doesn't use up the real trip's stories. In the simulator you can also start a trip and pick **Debug → Simulate Location → LexingtonToConcord**. Set *How often* to **Chatty** to hear more stops.
 
 **Core logic tests** (no simulator needed):
 
@@ -41,7 +41,7 @@ POIRepository ────────────┤   curated_pois.json + Wiki
                           ▼
                  NarrationComposer  side + distance + age-appropriate script
                           ▼
-                       Narrator     AVSpeechSynthesizer, ducks music, works with the screen locked
+                       Narrator     recorded clips (docs/audio) or AVSpeechSynthesizer; lowers music; works locked
 ```
 
 | Piece | Where | Notes |
@@ -50,7 +50,9 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 | Trigger engine | `TriggerEngine.swift` | Triggers on **time to pass** rather than radius, so the warning comes earlier on the highway and later in town. Also handles the gap between stories, no repeats, priority and theme scoring, and a plain radius when parked. |
 | Direction | `VehicleState.travelDirection` | Uses **GPS course** when moving. A phone in a dash mount points wherever the mount points, so its compass says little about the car. Falls back to the compass when stopped or walking. |
 | Age & themes | `UserPreferences.allows`, `NarrationComposer` | Each POI has a `minAge` and an optional `kidSummary`. Kids get the kid script, or failing that the first sentence. Wikipedia content is rated by keyword rules (`ContentClassifier`). |
-| Content | `RoadtripGuide/Resources/curated_pois.json` | Hand-written stories with priority, reach and kid scripts. Wikipedia provides worldwide coverage. |
+| Content | `RoadtripGuide/Resources/curated_pois.json` | Hand-written stories with priority, reach, kid scripts and a `visible` mark (`yes`, `no`, or `seasonal` for leaves-down months). Only visible places get "coming up on your left" wording; hidden places and all Wikipedia places are "nearby". Wikipedia provides worldwide coverage. |
+| Memory | `TripModel` | Places told stay told for the whole trip, across app restarts and the drive home, until **New trip**. The Quiet button pauses stories for 15, 30 or 60 minutes. |
+| Recorded voice | `docs/audio`, `tools/render_audio.py` | Both apps play the same natural-voice clips for hand-written stops. After editing a story, run the script: it re-records only clips whose words changed (tracked in `docs/audio/manifest.json`). |
 | App | `RoadtripGuide/` | SwiftUI (iOS 17, `@Observable`): map, current story, replay/skip, trip log, preferences and onboarding. |
 
 ## Roadmap ideas
@@ -67,5 +69,5 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 `docs/` is a phone web app for iPhone Safari, served by GitHub Pages: a night-drive cockpit (speedometer, heading tape, trip stats), a live dark map with upcoming stops, and story cards with photos from Wikipedia. It uses the same trigger rules, age and theme filters, and Wikipedia source as the iOS app, and **Test drive** simulates I-95 from Baltimore to Delaware.
 
 - **Natural voice:** hand-written stories play pre-recorded neural narration from `docs/audio/` (rendered with the open Kokoro model, voice `af_heart`). Wikipedia stories use the best voice installed on the phone.
-- **Rebuild after editing stories:** render any new clips, then run `python3 tools/build_web.py`, which copies `curated_pois.json` into `docs/data/` and flags which stories have audio.
+- **Rebuild after editing stories:** run `python3 tools/render_audio.py --models <folder with the Kokoro model files>`, then `python3 tools/build_web.py`, which copies `curated_pois.json` into `docs/data/` and flags which stories have audio.
 - **Keep the screen on:** Safari only talks while the page is open and the screen is on, so the page keeps the screen awake during a trip.

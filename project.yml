@@ -18,8 +18,13 @@ targets:
       - path: RoadtripGuide
         excludes:
           - "Simulation/**"
+      # Sample routes: Xcode can simulate them, and the app can replay them (Trip log › Recorded drives).
       - path: RoadtripGuide/Simulation
-        buildPhase: none
+        buildPhase: resources
+      # Recorded natural-voice narration, shared with the web app. Copied into the app as an "audio" folder.
+      - path: docs/audio
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: RoadtripCore
     info:

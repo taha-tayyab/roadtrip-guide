@@ -16,7 +16,7 @@ final class ContentTests: XCTestCase {
         let poi = POI(id: "x", name: "Old North Bridge",
                       coordinate: Coordinate(latitude: 0, longitude: 0), kind: .landmark, themes: [.history],
                       summary: "On April 19, 1775, militia fired on British troops here. Many details follow.",
-                      kidSummary: "This little bridge is famous!")
+                      kidSummary: "This little bridge is famous!", visibility: .yes)
         let relation = Relation(distance: 500, relativeBearing: 30, alongTrack: 450, crossTrack: 200, side: .right)
         let trigger = Trigger(poi: poi, relation: relation, score: 1)
 

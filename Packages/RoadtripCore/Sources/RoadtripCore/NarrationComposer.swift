@@ -22,11 +22,28 @@ public struct NarrationComposer: Sendable {
         } else {
             body = kid ? (poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)) : poi.summary
         }
-        let text = "\(introduction(for: trigger, kid: kid)) \(body)"
-        return Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.url)
+        let visible = poi.isVisible(on: date)
+        let text = "\(introduction(for: trigger, kid: kid, visible: visible)) \(body)"
+        var clips: [String]?
+        if poi.source == .curated, let variant = Self.clipVariant(for: trigger, visible: visible) {
+            let age = kid ? "k" : "a"
+            clips = ["\(poi.id).\(age).\(variant)", "\(poi.id).\(age).body"]
+        }
+        return Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.url, clips: clips)
     }
 
-    func introduction(for trigger: Trigger, kid: Bool) -> String {
+    /// Which recorded introduction matches the spoken one (see tools/render_audio.py).
+    /// Recorded intros leave out the distance; nil when there's no recording for this case.
+    static func clipVariant(for trigger: Trigger, visible: Bool) -> String? {
+        if trigger.poi.kind == .town || trigger.poi.kind == .crossing { return "x" }
+        switch trigger.relation.side {
+        case .left, .right, .ahead: return (visible ? "" : "near-") + trigger.relation.side.rawValue
+        case .around: return "around"
+        case .behind: return nil
+        }
+    }
+
+    func introduction(for trigger: Trigger, kid: Bool, visible: Bool) -> String {
         let name = trigger.poi.name
         let rel = trigger.relation
         let ahead = rel.alongTrack ?? rel.distance
@@ -39,18 +56,23 @@ public struct NarrationComposer: Sendable {
             return kid ? "Here comes \(name)!" : "Coming up: \(name)."
         }
 
+        // Never point at something people can't see: hidden places are only "nearby".
         switch rel.side {
         case .left, .right:
             let side = rel.side.rawValue
-            if trigger.poi.kind.isVisible {
+            if visible {
                 return kid ? "Look out the \(side) window! That's \(name)."
                            : "Coming up on your \(side)\(distancePhrase): \(name)."
             }
-            return kid ? "Guess what? Just off to the \(side) is \(name)."
-                       : "Off to your \(side)\(distancePhrase): \(name)."
+            return kid ? "Guess what? Nearby, off to the \(side), is \(name)."
+                       : "Nearby, off to your \(side)\(distancePhrase): \(name)."
         case .ahead:
-            return kid ? "Look straight ahead! We're heading toward \(name)."
-                       : "Straight ahead\(distancePhrase): \(name)."
+            if visible {
+                return kid ? "Look straight ahead! We're heading toward \(name)."
+                           : "Straight ahead\(distancePhrase): \(name)."
+            }
+            return kid ? "Guess what? Somewhere up ahead is \(name)."
+                       : "Nearby, up ahead\(distancePhrase): \(name)."
         case .behind:
             return kid ? "We just passed \(name)." : "We've just passed \(name)."
         case .around:

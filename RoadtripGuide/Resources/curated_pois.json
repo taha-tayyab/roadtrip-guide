@@ -17,7 +17,8 @@
     "kidSummary": "Way back in 1775, this grassy park is where the very first shots of the American Revolution were fired. That's the war that turned thirteen colonies into the United States!",
     "reachMeters": 1200,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "paul-revere-capture-site",
@@ -36,7 +37,8 @@
     "kidSummary": "Paul Revere rode through the night to warn everyone that British soldiers were coming. Right around here he got caught! His friend Dr. Prescott escaped and finished the ride. Revere had to walk home, because the soldiers kept his horse.",
     "reachMeters": 800,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "orchard-house",
@@ -57,7 +59,8 @@
     "kidSummary": "In this house, a writer named Louisa May Alcott wrote a famous book called Little Women, all about growing up with her three sisters.",
     "reachMeters": 300,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "walden-pond",
@@ -78,7 +81,8 @@
     "kidSummary": "A writer named Henry David Thoreau built a tiny cabin by this pond and lived in the woods for two years. And the pond itself was made by a giant chunk of melting glacier ice, thousands of years ago!",
     "reachMeters": 2500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "old-north-bridge",
@@ -99,7 +103,8 @@
     "kidSummary": "At this wooden bridge in 1775, farmers and shopkeepers stood up to the British army. A poet later called it the shot heard round the world. Look for the statue of a farmer holding a musket and a plow!",
     "reachMeters": 500,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "bunker-hill-monument",
@@ -120,7 +125,8 @@
     "kidSummary": "See that tall stone tower? It's the Bunker Hill Monument, and it has 294 steps you can climb to the top! It marks a big battle from 1775. Fun fact: the battle was really fought on Breed's Hill, right next door.",
     "reachMeters": 2000,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "reston-lake-anne",
@@ -139,7 +145,8 @@
     "kidSummary": "Fun fact: this town is named after the man who built it. His initials were R-E-S, so he called it Reston!",
     "reachMeters": 3000,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "udvar-hazy",
@@ -158,7 +165,8 @@
     "kidSummary": "Inside that giant building is a real space shuttle that went to space 39 times, and the fastest jet airplane ever made!",
     "reachMeters": 2500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "dulles-terminal",
@@ -173,11 +181,12 @@
       "science"
     ],
     "minAge": 0,
-    "summary": "Dulles opened in 1962. Architect Eero Saarinen gave the main terminal its swooping roof, which hangs between tall concrete columns like a giant hammock. Some gates are still reached by 'mobile lounges', big buses on stilts that people nicknamed moon buggies.",
-    "kidSummary": "The airport roof swoops like a giant hammock. And some people ride to their planes in huge buses on stilts called moon buggies!",
+    "summary": "Dulles opened in 1962. Architect Eero Saarinen gave the main terminal its swooping roof, which hangs between tall concrete columns like a giant hammock. Some gates are still reached by 'mobile lounges', big buses on stilts that rise up to meet the plane.",
+    "kidSummary": "The airport roof swoops like a giant hammock. And some people ride to their planes in huge buses on stilts!",
     "reachMeters": 2000,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "falls-church",
@@ -196,7 +205,8 @@
     "kidSummary": "This whole city is named after this old brick church. It's been here since before America was a country!",
     "reachMeters": 800,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "iwo-jima-memorial",
@@ -216,7 +226,8 @@
     "kidSummary": "Look for a giant statue of soldiers pushing a flagpole up together. It's copied from a very famous photo.",
     "reachMeters": 800,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "pentagon",
@@ -235,7 +246,8 @@
     "kidSummary": "This huge building has five sides, just like its name, the Pentagon. It has about 17 miles of hallways inside!",
     "reachMeters": 1500,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "washington-monument",
@@ -254,7 +266,8 @@
     "kidSummary": "See the tall white pointy tower? Look closely and you'll see it changes color partway up. They stopped building it for more than 20 years, and the new stones were a different color!",
     "reachMeters": 4000,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "us-capitol",
@@ -273,7 +286,8 @@
     "kidSummary": "That big white dome is the Capitol, where leaders make the country's rules. There's a statue on top called Freedom!",
     "reachMeters": 4000,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "potomac-legion-bridge",
@@ -292,7 +306,8 @@
     "kidSummary": "This same river flows right past Washington, DC, and all the way to the Chesapeake Bay.",
     "reachMeters": 2000,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "clara-barton-glen-echo",
@@ -311,7 +326,8 @@
     "kidSummary": "Near here lived Clara Barton, a brave nurse who started the Red Cross, the group that helps people after storms and fires.",
     "reachMeters": 1500,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "dc-temple",
@@ -330,7 +346,8 @@
     "kidSummary": "Look for a white building with tall gold spires! It looks so much like the Emerald City from The Wizard of Oz that someone once painted 'Surrender Dorothy' on a bridge here as a joke.",
     "reachMeters": 1200,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "nih-bethesda",
@@ -348,7 +365,8 @@
     "kidSummary": "Scientists here work on finding new medicines to help sick people get better.",
     "reachMeters": 1500,
     "priority": 2,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "goddard",
@@ -367,7 +385,8 @@
     "kidSummary": "Near here is a NASA center where scientists help fly giant space telescopes that take pictures of faraway stars and galaxies!",
     "reachMeters": 2500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "takoma-park",
@@ -385,7 +404,8 @@
     "kidSummary": "In this town, kids as young as 16 can vote in town elections. It was the first place in the whole country to do that!",
     "reachMeters": 2500,
     "priority": 2,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "fitzgerald-grave",
@@ -404,7 +424,8 @@
     "kidSummary": "A famous writer named F. Scott Fitzgerald is buried at this little church.",
     "reachMeters": 800,
     "priority": 2,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "baltimore-stadiums",
@@ -423,7 +444,8 @@
     "kidSummary": "There are two big stadiums here! One is for the Ravens football team, named after a spooky poem by a writer who lived in Baltimore.",
     "reachMeters": 1500,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "fort-mchenry",
@@ -443,7 +465,8 @@
     "kidSummary": "In 1814, a man named Francis Scott Key watched a battle here all night long. In the morning, the giant flag was still flying, so he wrote a poem about it. That poem became The Star-Spangled Banner, the song we sing at ball games! And guess what? The highway goes through a tunnel UNDER the water right here.",
     "reachMeters": 2500,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "susquehanna",
@@ -462,7 +485,8 @@
     "kidSummary": "This big river starts all the way up in New York and ends right here, where it flows into the Chesapeake Bay. It's the longest river on this whole side of the country!",
     "reachMeters": 2500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "delaware-line",
@@ -480,7 +504,8 @@
     "kidSummary": "It was the very first state in the United States, way back in 1787.",
     "reachMeters": 3000,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "pennsylvania-line",
@@ -499,7 +524,8 @@
     "kidSummary": "The border here is part of a giant circle that was drawn on the map hundreds of years ago.",
     "reachMeters": 3000,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "delaware-memorial-bridge",
@@ -518,7 +544,8 @@
     "kidSummary": "Look, two giant bridges side by side, like twins! We're crossing the Delaware River from one state into another.",
     "reachMeters": 2500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "phl-airport",
@@ -536,7 +563,8 @@
     "kidSummary": "Watch out the window for airplanes taking off right next to the highway!",
     "reachMeters": 1500,
     "priority": 2,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "philly-city-hall",
@@ -552,11 +580,12 @@
       "roadsideQuirky"
     ],
     "minAge": 0,
-    "summary": "When it was finished in 1901, City Hall was the tallest building in the world. On top stands a 37-foot bronze statue of William Penn. For decades no building was allowed to rise above his hat, until One Liberty Place broke the rule in 1987. Fans blamed the 'Curse of Billy Penn' for the city's sports losses, until a little Penn statue was placed on top of the new tallest tower and the Phillies won the 2008 World Series.",
+    "summary": "When it was finished in 1901, City Hall was the tallest occupied building in the world. On top stands a 37-foot bronze statue of William Penn. For decades no building was allowed to rise above his hat, until One Liberty Place broke the rule in 1987. Fans blamed the 'Curse of Billy Penn' for the city's sports losses, until a little Penn statue was placed on top of the new tallest tower and the Phillies won the 2008 World Series.",
     "kidSummary": "Look for the statue on top of City Hall's tower. That's William Penn, who started Philadelphia, and he's as tall as a three-story house! People once thought he put a curse on the sports teams when a taller building went up.",
     "reachMeters": 1500,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "independence-hall",
@@ -575,7 +604,8 @@
     "kidSummary": "This is where America's founders signed the Declaration of Independence. Across the street is the Liberty Bell with its famous crack!",
     "reachMeters": 1200,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "ben-franklin-bridge",
@@ -594,7 +624,8 @@
     "kidSummary": "That big blue bridge was once the longest bridge of its kind in the whole world!",
     "reachMeters": 1500,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "rocky-steps",
@@ -614,7 +645,8 @@
     "kidSummary": "People love racing up the big steps of this museum and cheering at the top, just like a movie hero named Rocky. Want to try it?",
     "reachMeters": 800,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "maryland-state-house",
@@ -633,7 +665,8 @@
     "kidSummary": "In this building, on December 23rd long ago, George Washington said he was done being the army's leader. He could have tried to be king, but he went home to his farm instead. And people say the big wooden dome on top was built without any nails!",
     "reachMeters": 1200,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "naval-academy",
@@ -653,7 +686,8 @@
     "kidSummary": "This is a college where students learn to be leaders in the Navy. The students are called midshipmen!",
     "reachMeters": 1200,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "trenton-battle",
@@ -672,7 +706,8 @@
     "kidSummary": "Not far from here, on Christmas night in 1776, George Washington and his soldiers rowed across an icy river in the dark and surprised the other army in the morning. That brave trip helped America win its freedom!",
     "reachMeters": 14000,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "metlife-stadium",
@@ -686,11 +721,12 @@
       "sportsAndRecreation"
     ],
     "minAge": 0,
-    "summary": "Two NFL teams, the Giants and the Jets, share this stadium in the Meadowlands. It hosted the Super Bowl in 2014, and this past summer it hosted the final of the 2026 World Cup.",
-    "kidSummary": "Two football teams, the Giants and the Jets, both play in that giant stadium. And this summer the biggest soccer game in the world, the World Cup final, was played right there!",
+    "summary": "Two NFL teams, the Giants and the Jets, share this stadium in the Meadowlands. It hosted the Super Bowl in 2014, and in July 2026 it hosted the final of the World Cup.",
+    "kidSummary": "Two football teams, the Giants and the Jets, both play in that giant stadium. And in 2026 the biggest soccer game in the world, the World Cup final, was played right there!",
     "reachMeters": 2500,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "empire-state",
@@ -709,7 +745,8 @@
     "kidSummary": "Look for the New York City skyline! The Empire State Building has 102 floors, and they built it in just over one year.",
     "reachMeters": 9000,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "one-wtc",
@@ -728,7 +765,8 @@
     "kidSummary": "That super tall, pointy, glassy tower is the tallest building in the whole country. It's 1,776 feet tall, just like the year 1776, when America was born!",
     "reachMeters": 10000,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "statue-of-liberty",
@@ -747,7 +785,8 @@
     "kidSummary": "Look for a green lady holding up a torch! She's made of copper, just like a penny, and copper turns green when it's outside for a long time.",
     "reachMeters": 5000,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "newark-airport",
@@ -765,7 +804,8 @@
     "kidSummary": "Airplane alert! Look for planes landing and taking off right next to the road.",
     "reachMeters": 2000,
     "priority": 2,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "edison-lab-west-orange",
@@ -784,7 +824,8 @@
     "kidSummary": "Near here, the inventor Thomas Edison had a giant workshop where his team made one of the very first movie cameras!",
     "reachMeters": 2500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "great-falls-paterson",
@@ -804,7 +845,8 @@
     "kidSummary": "Nearby is a big waterfall, taller than a seven-story building! Long ago its rushing water powered factories that made all kinds of things.",
     "reachMeters": 4000,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "rutgers-new-brunswick",
@@ -819,11 +861,12 @@
       "sportsAndRecreation"
     ],
     "minAge": 0,
-    "summary": "Rutgers was founded in 1766 as Queen's College, making it one of the eight colleges started before the American Revolution. On November 6, 1869, Rutgers beat Princeton 6 to 4 in New Brunswick in the first college football game ever played.",
+    "summary": "Rutgers was founded in 1766 as Queen's College, making it one of the nine colleges started before the American Revolution. On November 6, 1869, Rutgers beat Princeton 6 to 4 in New Brunswick in the first college football game ever played.",
     "kidSummary": "The very first college football game ever was played in this town, way back in 1869!",
     "reachMeters": 3000,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "edison-tower-menlo-park",
@@ -843,7 +886,8 @@
     "kidSummary": "Look for a tall tower with a GIANT light bulb on top! Thomas Edison worked here, and he invented a light bulb that could glow for hours. He also made the first machine that could record a voice and play it back.",
     "reachMeters": 3000,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "seasonal"
   },
   {
     "id": "hadrosaurus-haddonfield",
@@ -863,7 +907,8 @@
     "kidSummary": "Right near here, one of the first dinosaur skeletons ever found in the whole world was dug up! It's a duck-billed dinosaur called Hadrosaurus, and there's a big statue of it in town.",
     "reachMeters": 3500,
     "priority": 5,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "battleship-new-jersey",
@@ -880,10 +925,11 @@
     ],
     "minAge": 0,
     "summary": "Moored on the Camden waterfront, right next to the aquarium, is the Battleship New Jersey. She's nearly 900 feet long and served from World War II into the 1990s, and she's the most decorated battleship in US Navy history. Today you can tour her and even sleep aboard.",
-    "kidSummary": "That giant gray ship is a real battleship, and it's longer than two and a half football fields! Kids can even sleep on it overnight.",
+    "kidSummary": "That giant gray ship is a real battleship, and it's almost as long as three football fields! Kids can even sleep on it overnight.",
     "reachMeters": 1500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "cuomo-bridge",
@@ -903,7 +949,8 @@
     "kidSummary": "The river is so wide here, about three miles, that people long ago called it a sea!",
     "reachMeters": 3000,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "gw-bridge",
@@ -922,7 +969,8 @@
     "kidSummary": "It's the busiest bridge in the whole world. More cars drive over it than any other bridge anywhere!",
     "reachMeters": 2500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "connecticut-line",
@@ -940,7 +988,8 @@
     "kidSummary": "It's called the Constitution State, because people here wrote down some of America's very first rules for running a government.",
     "reachMeters": 3000,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   },
   {
     "id": "maritime-aquarium",
@@ -959,7 +1008,8 @@
     "kidSummary": "There's an aquarium right near here with seals and sharks that live in the ocean nearby!",
     "reachMeters": 1500,
     "priority": 2,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "barnum-bridgeport",
@@ -975,11 +1025,12 @@
       "sportsAndRecreation"
     ],
     "minAge": 0,
-    "summary": "Bridgeport was home to the showman P.T. Barnum of circus fame, who was even the city's mayor. Tom Thumb, his famous little performer, was born here. And the Frisbee began here: college students tossed the empty pie tins from Bridgeport's Frisbie Pie Company.",
-    "kidSummary": "Guess what was invented in this town? The Frisbee! Kids threw empty pie tins from the Frisbie pie bakery. And the man who started a famous circus lived here too!",
+    "summary": "Bridgeport was home to the showman P.T. Barnum of circus fame, who was even the city's mayor. Tom Thumb, his famous little performer, was born here. And the Frisbee got its name here: college students tossed the empty pie tins from Bridgeport's Frisbie Pie Company.",
+    "kidSummary": "Guess what got its name in this town? The Frisbee! College students tossed empty pie tins from the Frisbie pie bakery for fun. And the man who started a famous circus lived here too!",
     "reachMeters": 3000,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "yale",
@@ -999,7 +1050,8 @@
     "kidSummary": "This college is older than the United States! Its stone buildings look like castles.",
     "reachMeters": 1500,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "louis-lunch",
@@ -1018,7 +1070,8 @@
     "kidSummary": "This tiny restaurant says it made the very first hamburger in America, in the year 1900!",
     "reachMeters": 600,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "pepes-wooster-street",
@@ -1037,7 +1090,8 @@
     "kidSummary": "This street is famous for pizza! People drive from far away for pizza cooked in super-hot coal ovens. Some even put clams on it!",
     "reachMeters": 700,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "mark-twain-house",
@@ -1057,7 +1111,8 @@
     "kidSummary": "A famous storyteller named Mark Twain lived in this fancy house and wrote adventure books about a boy named Tom Sawyer!",
     "reachMeters": 1500,
     "priority": 4,
-    "source": "curated"
+    "source": "curated",
+    "visible": "no"
   },
   {
     "id": "ct-capitol",
@@ -1076,6 +1131,7 @@
     "kidSummary": "See the shiny gold dome? That's real gold, on top of the building where Connecticut's leaders work.",
     "reachMeters": 1500,
     "priority": 3,
-    "source": "curated"
+    "source": "curated",
+    "visible": "yes"
   }
 ]

@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Record the natural-voice narration for the hand-written stops into docs/audio.
+
+Both apps play these clips: the iPhone app bundles the folder, the web app streams it.
+docs/audio/manifest.json remembers what each clip says, so after editing a story only the
+clips whose words changed are recorded again. Clips no longer needed are deleted.
+
+Needs Kokoro (pip install kokoro-onnx soundfile) and ffmpeg, plus the model files
+kokoro-v1.0.onnx and voices-v1.0.bin from github.com/thewh1teagle/kokoro-onnx releases.
+
+    python3 tools/render_audio.py --models /path/to/model/folder [--voice af_heart] [--dry-run]
+
+The introductions here must match NarrationComposer.swift and compose() in docs/index.html.
+"""
+import argparse, json, os, re, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "docs/audio")
+SOURCE = os.path.join(ROOT, "RoadtripGuide/Resources/curated_pois.json")
+
+
+def first_sentence(t):
+    for m in re.finditer(r"[.!?](\s|$)", t):
+        s = t[:m.end()].strip()
+        last = s[:-1].split(" ")[-1]
+        if not (s.endswith(".") and len(last) <= 3 and last[:1].isupper()) and len(s) >= 20:
+            return s
+    return t
+
+
+def intros(p, kid):
+    """Recorded introductions by variant. They leave out the distance ("in about half a mile")."""
+    n, k = p["name"], p["kind"]
+    if k == "town":
+        return {"x": f"We're coming into {n}!" if kid else f"Coming up: {n}."}
+    if k == "crossing":
+        return {"x": f"Here comes {n}!" if kid else f"Coming up: {n}."}
+    vis = p.get("visible", "no")
+    v = {}
+    if vis in ("yes", "seasonal"):
+        for side in ("left", "right"):
+            v[side] = f"Look out the {side} window! That's {n}." if kid else f"Coming up on your {side}: {n}."
+        v["ahead"] = f"Look straight ahead! We're heading toward {n}." if kid else f"Straight ahead: {n}."
+    if vis in ("no", "seasonal"):
+        for side in ("left", "right"):
+            v[f"near-{side}"] = (f"Guess what? Nearby, off to the {side}, is {n}." if kid
+                                 else f"Nearby, off to your {side}: {n}.")
+        v["near-ahead"] = f"Guess what? Somewhere up ahead is {n}." if kid else f"Nearby, up ahead: {n}."
+    v["around"] = f"Right around here is {n}." if kid else f"You're near {n}."
+    return v
+
+
+def jobs():
+    out = {"greet.a": "Roadtrip Guide is on. I'll point things out as we go.",
+           "greet.k": "Road trip guide is ready! Keep your eyes peeled."}
+    for p in json.load(open(SOURCE)):
+        for age, kid in (("a", False), ("k", True)):
+            for var, text in intros(p, kid).items():
+                out[f"{p['id']}.{age}.{var}"] = text
+            out[f"{p['id']}.{age}.body"] = (p.get("kidSummary") or first_sentence(p["summary"])) if kid else p["summary"]
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--models", help="folder holding kokoro-v1.0.onnx and voices-v1.0.bin")
+    ap.add_argument("--voice", default="af_heart")
+    ap.add_argument("--dry-run", action="store_true", help="only list what would change")
+    args = ap.parse_args()
+
+    manifest_path = os.path.join(OUT, "manifest.json")
+    manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
+    wanted = jobs()
+    todo = [n for n, t in wanted.items()
+            if manifest.get(n) != t or not os.path.exists(os.path.join(OUT, f"{n}.mp3"))]
+    stale = [f for f in os.listdir(OUT) if f.endswith(".mp3") and f[:-4] not in wanted]
+    print(f"{len(wanted)} clips: {len(todo)} to record, {len(stale)} to delete")
+    if args.dry_run:
+        for n in todo: print("  record", n)
+        for f in stale: print("  delete", f)
+        return
+    for f in stale:
+        os.remove(os.path.join(OUT, f))
+        manifest.pop(f[:-4], None)
+    if todo:
+        if not args.models:
+            sys.exit("--models is required to record")
+        import soundfile as sf
+        from kokoro_onnx import Kokoro
+        k = Kokoro(os.path.join(args.models, "kokoro-v1.0.onnx"), os.path.join(args.models, "voices-v1.0.bin"))
+        wav = os.path.join(tempfile.mkdtemp(), "clip.wav")
+        for i, name in enumerate(todo):
+            samples, rate = k.create(wanted[name], voice=args.voice, speed=0.95 if ".k." in name else 1.0, lang="en-us")
+            sf.write(wav, samples, rate)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-b:a", "48k",
+                            os.path.join(OUT, f"{name}.mp3")], check=True)
+            manifest[name] = wanted[name]
+            if i % 25 == 0:
+                print(f"  {i + 1}/{len(todo)} {name}", flush=True)
+                json.dump(manifest, open(manifest_path, "w"), indent=0, sort_keys=True)
+    json.dump({n: manifest[n] for n in sorted(manifest) if n in wanted}, open(manifest_path, "w"),
+              indent=0, sort_keys=True, ensure_ascii=False)
+    print("done")
+
+
+if __name__ == "__main__":
+    main()

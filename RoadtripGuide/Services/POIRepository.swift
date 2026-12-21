@@ -9,6 +9,9 @@ import RoadtripCore
 final class POIRepository {
     private(set) var pois: [POI] = []
     private(set) var lastError: String?
+    /// When the last Wikipedia lookup succeeded, and how many places it found worth keeping.
+    private(set) var lastLookupAt: Date?
+    private(set) var lastLookupCount = 0
 
     @ObservationIgnored private var byID: [String: POI] = [:]
     @ObservationIgnored private var lastFetchCenter: Coordinate?
@@ -46,6 +49,8 @@ final class POIRepository {
             let found = try WikipediaGeoSearch.pois(from: data)
             lastFetchCenter = center
             lastError = nil
+            lastLookupAt = Date()
+            lastLookupCount = found.count
             merge(found.filter { $0.kind != .town }, near: state.coordinate)
             // Towns join only once we've found real facts about them in the full article.
             for town in found where town.kind == .town && byID[town.id] == nil && !quietTowns.contains(town.id) {
@@ -57,6 +62,7 @@ final class POIRepository {
             }
         } catch {
             lastError = error.localizedDescription
+            print("Wikipedia lookup failed: \(error.localizedDescription)")
         }
     }
 
@@ -72,6 +78,8 @@ final class POIRepository {
         guard let facts = TownFacts.extract(summary: town.summary, fullText: full) else { return nil }
         var enriched = town
         enriched.townFacts = facts
+        // A town with real facts is as worth hearing as any other place.
+        enriched.priority = 2
         return enriched
     }
 

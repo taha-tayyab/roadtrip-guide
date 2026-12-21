@@ -34,6 +34,9 @@ struct TripLogView: View {
             .navigationTitle("Trip log")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink { DrivesView() } label: { Label("Recorded drives", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                }
             }
         }
     }
