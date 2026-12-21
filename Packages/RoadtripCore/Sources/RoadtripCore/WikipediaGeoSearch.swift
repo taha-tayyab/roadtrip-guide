@@ -95,7 +95,8 @@ public enum WikipediaGeoSearch {
             priority: kind == .town ? 1 : 2,
             source: .wikipedia,
             url: page.fullurl,
-            pageID: page.pageid
+            pageID: page.pageid,
+            kidApproved: kind == .town || ContentClassifier.isKidApprovedCategory(description: page.description)
         )
     }
 }

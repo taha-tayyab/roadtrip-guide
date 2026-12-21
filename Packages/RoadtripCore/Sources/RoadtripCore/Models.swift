@@ -109,6 +109,30 @@ public enum NarrationFrequency: String, Codable, CaseIterable, Identifiable, Sen
     }
 }
 
+/// When a story starts, relative to its length (see `StoryLength.leadSeconds`).
+public enum StoryTiming: String, Codable, CaseIterable, Identifiable, Sendable {
+    case earlier, normal, later
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .earlier: "Earlier"
+        case .normal: "Normal"
+        case .later: "Later"
+        }
+    }
+
+    /// Seconds added to the start time.
+    public var shiftSeconds: Double {
+        switch self {
+        case .earlier: 8
+        case .normal: 0
+        case .later: -6
+        }
+    }
+}
+
 public enum DistanceUnits: String, Codable, CaseIterable, Identifiable, Sendable {
     case imperial, metric
     public var id: String { rawValue }
@@ -202,17 +226,20 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
     public var townFacts: TownFacts?
     /// Hand-checked: can you see it from the road? Stored as "visible" in curated_pois.json.
     public var visibility: Visibility?
+    /// Wikipedia only: the article's category is on the list approved for little kids (4–7).
+    public var kidApproved: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, name, coordinate, kind, themes, minAge, year, summary, kidSummary, reachMeters,
-             priority, source, url, pageID, townFacts
+             priority, source, url, pageID, townFacts, kidApproved
         case visibility = "visible"
     }
 
     public init(id: String, name: String, coordinate: Coordinate, kind: POIKind, themes: Set<Theme>,
                 minAge: Int = 0, year: Int? = nil, summary: String, kidSummary: String? = nil,
                 reachMeters: Double? = nil, priority: Int = 2, source: POISource = .curated, url: URL? = nil,
-                pageID: Int? = nil, townFacts: TownFacts? = nil, visibility: Visibility? = nil) {
+                pageID: Int? = nil, townFacts: TownFacts? = nil, visibility: Visibility? = nil,
+                kidApproved: Bool? = nil) {
         self.id = id
         self.name = name
         self.coordinate = coordinate
@@ -229,6 +256,7 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
         self.pageID = pageID
         self.townFacts = townFacts
         self.visibility = visibility
+        self.kidApproved = kidApproved
     }
 
     public var reach: Double { reachMeters ?? kind.defaultReach }
@@ -246,16 +274,32 @@ public struct UserPreferences: Codable, Equatable, Sendable {
     public var frequency: NarrationFrequency = .balanced
     public var units: DistanceUnits = .imperial
     public var includeWikipedia = true
-    /// Seconds of warning before passing a POI.
-    public var leadTimeSeconds: Double = 40
+    /// When stories start, relative to their length.
+    public var timing: StoryTiming = .normal
     /// AVSpeechUtterance rate (0...1, default speech is 0.5).
     public var speechRate: Float = 0.5
 
     public init() {}
 
+    /// Settings saved by an older version keep working: anything missing takes its default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = UserPreferences()
+        ageBand = (try? c.decodeIfPresent(AgeBand.self, forKey: .ageBand)) ?? d.ageBand
+        themes = (try? c.decodeIfPresent(Set<Theme>.self, forKey: .themes)) ?? d.themes
+        frequency = (try? c.decodeIfPresent(NarrationFrequency.self, forKey: .frequency)) ?? d.frequency
+        units = (try? c.decodeIfPresent(DistanceUnits.self, forKey: .units)) ?? d.units
+        includeWikipedia = (try? c.decodeIfPresent(Bool.self, forKey: .includeWikipedia)) ?? d.includeWikipedia
+        timing = (try? c.decodeIfPresent(StoryTiming.self, forKey: .timing)) ?? d.timing
+        speechRate = (try? c.decodeIfPresent(Float.self, forKey: .speechRate)) ?? d.speechRate
+    }
+
     public func allows(_ poi: POI) -> Bool {
         guard poi.minAge <= ageBand.representativeAge else { return false }
         guard poi.priority >= frequency.minPriority else { return false }
+        // Fail closed for little kids: keyword filters can't catch everything, so Wikipedia
+        // places must come from an approved category, not merely avoid bad words.
+        if ageBand == .littleKids && poi.source == .wikipedia && poi.kidApproved != true { return false }
         return poi.themes.isEmpty || !poi.themes.isDisjoint(with: themes)
     }
 }

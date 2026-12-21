@@ -10,14 +10,17 @@ public struct VehicleState: Sendable {
     /// Compass heading of the phone, degrees from true north.
     public var compassHeading: Double?
     public var timestamp: Date
+    /// How far off the GPS course may be, in degrees; nil when unknown.
+    public var courseAccuracy: Double?
 
     public init(coordinate: Coordinate, speed: Double, course: Double,
-                compassHeading: Double? = nil, timestamp: Date = Date()) {
+                compassHeading: Double? = nil, timestamp: Date = Date(), courseAccuracy: Double? = nil) {
         self.coordinate = coordinate
         self.speed = speed
         self.course = course
         self.compassHeading = compassHeading
         self.timestamp = timestamp
+        self.courseAccuracy = courseAccuracy
     }
 
     /// Direction of travel. When moving, GPS course is the truth: a phone in a
@@ -30,10 +33,18 @@ public struct VehicleState: Sendable {
 }
 
 public struct TriggerConfig: Sendable {
+    /// Used only when no story length is given (see `TriggerEngine.next`).
     public var leadTimeSeconds: Double = 40
     public var minGapSeconds: Double = 120
-    /// Below this speed (m/s, ~9 km/h) we treat the vehicle as stopped.
-    public var minMovingSpeed: Double = 2.5
+    /// Below this speed (m/s, 5 mph) the vehicle counts as stopped and its course as unreliable.
+    public var minMovingSpeed: Double = 2.24
+    /// GPS courses less certain than this (degrees) aren't trusted for left and right.
+    public var maxCourseError: Double = 25
+    /// How long a good heading is kept after the car slows below 5 mph.
+    public var headingMemorySeconds: Double = 600
+    /// Within this angle of straight ahead, and this close to the line of travel, a place is "ahead".
+    public var aheadAngle: Double = 20
+    public var aheadMaxOffset: Double = 120
     /// When stopped, mention POIs within this radius.
     public var stationaryRadius: Double = 300
     /// Don't re-announce the same POI within this window. Unlimited by default: a place is
@@ -55,25 +66,56 @@ public struct Trigger: Sendable {
 
 /// Decides which point of interest, if any, to talk about right now.
 ///
-/// A POI triggers when the vehicle will pass it within `leadTimeSeconds`
-/// and it is within the POI's reach of the line of travel. Picking the time to
-/// pass rather than a fixed radius means the warning comes earlier on the
-/// highway and later in town.
+/// A POI triggers when the vehicle will pass it within its lead time and it is within the
+/// POI's reach of the line of travel. The lead time follows the story's length, so the name
+/// is said before the place goes by and the story finishes as it passes.
 public struct TriggerEngine: Sendable {
     public var config: TriggerConfig
     public private(set) var announced: [String: Date] = [:]
     public private(set) var lastNarrationAt: Date?
+    /// When the last story finished playing. Gaps are measured from here.
+    public private(set) var lastFinishedAt: Date?
     public private(set) var lastTownAt: Date?
+    /// The last course we trusted, kept while the car is slow so sides stay right at a light.
+    public private(set) var lastGoodCourse: (course: Double, at: Date)?
 
     public init(config: TriggerConfig = TriggerConfig()) {
         self.config = config
     }
 
+    /// True when this fix's GPS course can be trusted for left and right.
+    public func hasReliableCourse(_ state: VehicleState) -> Bool {
+        state.speed >= config.minMovingSpeed && state.course >= 0
+            && (state.courseAccuracy ?? 0) <= config.maxCourseError
+    }
+
+    /// Direction of travel for deciding sides: the GPS course when it's reliable, otherwise the
+    /// last reliable one for a while. Never the compass: a phone in a mount points anywhere.
+    public func direction(for state: VehicleState) -> Double? {
+        if hasReliableCourse(state) { return state.course }
+        if let good = lastGoodCourse, state.timestamp.timeIntervalSince(good.at) < config.headingMemorySeconds {
+            return good.course
+        }
+        return nil
+    }
+
+    /// Where a place is, with "ahead" for places nearly straight ahead on the line of travel.
+    public func relation(to poi: POI, from state: VehicleState) -> Relation {
+        var rel = Geo.relation(from: state.coordinate, to: poi.coordinate, direction: direction(for: state))
+        if (rel.side == .left || rel.side == .right), let bearing = rel.relativeBearing, let cross = rel.crossTrack,
+           abs(bearing) <= config.aheadAngle, abs(cross) <= config.aheadMaxOffset {
+            rel = Relation(distance: rel.distance, relativeBearing: bearing, alongTrack: rel.alongTrack,
+                           crossTrack: cross, side: .ahead)
+        }
+        return rel
+    }
+
     /// Every POI that could be mentioned now, best first. Ignores the gap between narrations.
-    public func candidates(state: VehicleState, pois: [POI], preferences: UserPreferences) -> [Trigger] {
+    /// `storySeconds` gives each story's length; without it, every story uses `config.leadTimeSeconds`.
+    public func candidates(state: VehicleState, pois: [POI], preferences: UserPreferences,
+                           storySeconds: ((POI) -> Double)? = nil) -> [Trigger] {
         let now = state.timestamp
-        let direction = state.travelDirection(minMovingSpeed: config.minMovingSpeed)
-        let moving = state.speed >= config.minMovingSpeed && direction != nil
+        let moving = hasReliableCourse(state)
 
         var result: [Trigger] = []
         for poi in pois where preferences.allows(poi) {
@@ -85,12 +127,13 @@ public struct TriggerEngine: Sendable {
                 guard poi.townFacts != nil else { continue }
                 if let lastTown = lastTownAt, now.timeIntervalSince(lastTown) < config.townGapSeconds { continue }
             }
-            let rel = Geo.relation(from: state.coordinate, to: poi.coordinate, direction: direction)
+            let rel = relation(to: poi, from: state)
 
             if moving, let along = rel.alongTrack, let cross = rel.crossTrack {
                 guard abs(cross) <= poi.reach, along > -config.passedTolerance else { continue }
-                let secondsToAbeam = along / state.speed
-                guard secondsToAbeam <= config.leadTimeSeconds else { continue }
+                let lead = storySeconds.map { StoryLength.leadSeconds(storySeconds: $0(poi), timing: preferences.timing) }
+                    ?? config.leadTimeSeconds
+                guard along / state.speed <= lead else { continue }
             } else {
                 guard rel.distance <= min(poi.reach, config.stationaryRadius) else { continue }
             }
@@ -103,21 +146,48 @@ public struct TriggerEngine: Sendable {
     }
 
     /// The POI to narrate now, or nil. Records it as announced.
-    public mutating func next(state: VehicleState, pois: [POI], preferences: UserPreferences) -> Trigger? {
-        if let last = lastNarrationAt, state.timestamp.timeIntervalSince(last) < config.minGapSeconds {
+    public mutating func next(state: VehicleState, pois: [POI], preferences: UserPreferences,
+                              storySeconds: ((POI) -> Double)? = nil) -> Trigger? {
+        observe(state)
+        // The gap runs from the end of the last story, so a long story doesn't eat into it.
+        let lastStory = [lastNarrationAt, lastFinishedAt].compactMap { $0 }.max()
+        if let lastStory, state.timestamp.timeIntervalSince(lastStory) < config.minGapSeconds {
             return nil
         }
-        guard let best = candidates(state: state, pois: pois, preferences: preferences).first else {
+        guard let best = candidates(state: state, pois: pois, preferences: preferences,
+                                    storySeconds: storySeconds).first else {
             return nil
         }
         record(best.poi, at: state.timestamp)
         return best
     }
 
+    /// Remembers the latest reliable course. Call for every fix (next() does).
+    public mutating func observe(_ state: VehicleState) {
+        if hasReliableCourse(state) { lastGoodCourse = (state.course, state.timestamp) }
+    }
+
+    /// Is this place still worth telling about right now? Nil if the car has passed it or turned
+    /// away; otherwise where it is now. Use before playing a story that had to wait.
+    public func recheck(_ poi: POI, state: VehicleState) -> Relation? {
+        let rel = relation(to: poi, from: state)
+        if hasReliableCourse(state), let along = rel.alongTrack, let cross = rel.crossTrack {
+            guard abs(cross) <= poi.reach, along > -config.passedTolerance else { return nil }
+        } else if rel.distance > poi.reach {
+            return nil
+        }
+        return rel
+    }
+
     public mutating func record(_ poi: POI, at date: Date) {
         announced[poi.id] = date
         lastNarrationAt = date
         if poi.kind == .town { lastTownAt = date }
+    }
+
+    /// The story that started last has finished (or was skipped).
+    public mutating func finished(at date: Date) {
+        lastFinishedAt = date
     }
 
     /// Carry on a trip saved earlier (e.g. after the app restarts, or on the drive home).
@@ -128,6 +198,8 @@ public struct TriggerEngine: Sendable {
     public mutating func reset() {
         announced = [:]
         lastNarrationAt = nil
+        lastFinishedAt = nil
         lastTownAt = nil
+        lastGoodCourse = nil
     }
 }

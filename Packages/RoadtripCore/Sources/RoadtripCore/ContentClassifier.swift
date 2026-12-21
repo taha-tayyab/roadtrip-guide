@@ -45,6 +45,20 @@ public enum ContentClassifier {
                                        "office building", "shopping", "mall", "company", "hospital",
                                        "radio", "television", "interchange"]
 
+    /// Kinds of place whose Wikipedia articles may be read to little kids (4–7). Matched on the
+    /// article's short description only; an article without one is not approved (fail closed).
+    static let kidApprovedCategories = [
+        "park", "museum", "zoo", "aquarium", "lake", "river", "creek", "pond", "bay", "beach", "island",
+        "bridge", "mountain", "peak", "hill", "waterfall", "lighthouse", "library", "stadium", "ballpark",
+        "forest", "garden", "farm", "nature", "preserve", "reserve", "wildlife", "observatory", "planetarium",
+        "statue", "castle", "dam", "canal", "trail", "carousel", "amusement", "railroad", "railway", "airport",
+    ]
+
+    public static func isKidApprovedCategory(description: String?) -> Bool {
+        guard let description, !description.isEmpty else { return false }
+        return matchesAny(kidApprovedCategories, in: description)
+    }
+
     public static func themes(title: String, description: String?, extract: String?) -> Set<Theme> {
         let text = [title, description ?? "", extract ?? ""].joined(separator: " ")
         var found: Set<Theme> = []

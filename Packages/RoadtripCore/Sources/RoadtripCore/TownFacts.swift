@@ -66,8 +66,8 @@ public struct TownFacts: Codable, Hashable, Sendable {
             }
         }
         if let notable {
+            // Grown-ups only: a "notable" sentence can be about anything, and kids' wording must be safe.
             adult.append(notable)
-            if kid.count < 2 { kid.append(ContentClassifier.firstSentence(of: notable)) }
         }
         return TownFacts(adult: adult.joined(separator: " "), kid: kid.joined(separator: " "))
     }

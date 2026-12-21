@@ -32,12 +32,14 @@ struct PreferencesForm: View {
                     ForEach(NarrationFrequency.allCases) { Text($0.displayName).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                VStack(alignment: .leading) {
-                    Text("Heads-up: about \(Int(store.value.leadTimeSeconds)) seconds before passing")
-                    Slider(value: $store.value.leadTimeSeconds, in: 15...90, step: 5)
+                Picker("Stories start", selection: $store.value.timing) {
+                    ForEach(StoryTiming.allCases) { Text($0.displayName).tag($0) }
                 }
+                .pickerStyle(.segmented)
             } header: {
                 Text("Pacing")
+            } footer: {
+                Text("Longer stories start earlier, so you hear the name before you pass. Earlier or Later shifts every story by a few seconds.")
             }
 
             Section("Voice") {

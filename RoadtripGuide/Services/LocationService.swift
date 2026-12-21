@@ -131,7 +131,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             speed: speed,
             course: course,
             compassHeading: compassHeading,
-            timestamp: location.timestamp
+            timestamp: location.timestamp,
+            courseAccuracy: location.courseAccuracy >= 0 ? location.courseAccuracy : nil
         )
         lastState = state
         onUpdate?(state)

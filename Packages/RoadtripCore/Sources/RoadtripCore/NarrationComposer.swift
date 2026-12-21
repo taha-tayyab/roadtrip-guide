@@ -14,14 +14,8 @@ public struct NarrationComposer: Sendable {
     public func compose(_ trigger: Trigger, at date: Date = Date()) -> Narration {
         let poi = trigger.poi
         let kid = preferences.ageBand.usesKidText
-        let body: String
-        if let facts = poi.townFacts {
-            body = tidier.tidy(kid ? facts.kid : facts.adult)
-        } else if poi.source == .wikipedia {
-            body = tidier.tidy(kid ? ContentClassifier.firstSentence(of: poi.summary) : poi.summary)
-        } else {
-            body = kid ? (poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)) : poi.summary
-        }
+        let raw = rawBody(for: poi, kid: kid)
+        let body = poi.source == .wikipedia ? tidier.tidy(raw) : raw
         let visible = poi.isVisible(on: date)
         let text = "\(introduction(for: trigger, kid: kid, visible: visible)) \(body)"
         var clips: [String]?
@@ -30,6 +24,13 @@ public struct NarrationComposer: Sendable {
             clips = ["\(poi.id).\(age).\(variant)", "\(poi.id).\(age).body"]
         }
         return Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.url, clips: clips)
+    }
+
+    /// The story itself, before state names are tidied.
+    func rawBody(for poi: POI, kid: Bool) -> String {
+        if let facts = poi.townFacts { return kid ? facts.kid : facts.adult }
+        if poi.source == .wikipedia { return kid ? ContentClassifier.firstSentence(of: poi.summary) : poi.summary }
+        return kid ? (poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)) : poi.summary
     }
 
     /// Which recorded introduction matches the spoken one (see tools/render_audio.py).

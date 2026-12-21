@@ -216,8 +216,8 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--
         <p class="note">Stories are picked and worded for the youngest person in the car.</p></fieldset>
       <fieldset><legend>Themes</legend><div class="chips" id="themes"></div></fieldset>
       <fieldset><legend>How often</legend><div class="chips" id="freqs"></div></fieldset>
-      <label class="range">Heads-up: about <b id="leadVal"></b> seconds before passing
-        <input type="range" id="lead" min="15" max="90" step="5"></label>
+      <fieldset><legend>Stories start</legend><div class="chips" id="timing"></div>
+        <p class="note">Longer stories start earlier, so you hear the name before you pass. Earlier or Later shifts every story by a few seconds.</p></fieldset>
       <fieldset><legend>Narrator</legend><div class="chips" id="voiceMode"></div>
         <p class="note" id="voiceNote"></p>
         <div class="voicerow"><select id="voicePick" aria-label="Phone voice"></select><button id="previewVoice">Preview</button></div>
@@ -251,7 +251,7 @@ const REACH = {landmark:600,historicSite:1500,natural:2000,town:3000,roadside:40
 // Never point at something people can't see: only stops marked visible get "look" wording.
 // "seasonal" = hidden by leaves in summer. Wikipedia places are never marked, so they're only "nearby".
 const isVisible = (p, d = new Date()) => p.visible === "yes" || (p.visible === "seasonal" && [10,11,0,1,2,3].includes(d.getMonth()));
-const DEFAULTS = {age:"adults",themes:THEMES.map(t=>t[0]),freq:"balanced",lead:40,rate:1,units:"imperial",wiki:true,voiceMode:"natural",voiceURI:"",music:"mix"};
+const DEFAULTS = {age:"adults",themes:THEMES.map(t=>t[0]),freq:"balanced",timing:"normal",rate:1,units:"imperial",wiki:true,voiceMode:"natural",voiceURI:"",music:"mix"};
 // Wikipedia article for each hand-written stop, used for its photo and "Read more".
 const WIKI = {"lexington-battle-green":"Lexington Battle Green","paul-revere-capture-site":"Minute Man National Historical Park","orchard-house":"Orchard House","walden-pond":"Walden Pond","old-north-bridge":"Old North Bridge","bunker-hill-monument":"Bunker Hill Monument","reston-lake-anne":"Reston, Virginia","udvar-hazy":"Steven F. Udvar-Hazy Center","dulles-terminal":"Washington Dulles International Airport","falls-church":"The Falls Church","iwo-jima-memorial":"Marine Corps War Memorial","pentagon":"The Pentagon","washington-monument":"Washington Monument","us-capitol":"United States Capitol","potomac-legion-bridge":"American Legion Bridge","clara-barton-glen-echo":"Clara Barton National Historic Site","dc-temple":"Washington D.C. Temple","nih-bethesda":"National Institutes of Health","goddard":"Goddard Space Flight Center","takoma-park":"Takoma Park, Maryland","fitzgerald-grave":"F. Scott Fitzgerald","baltimore-stadiums":"Oriole Park at Camden Yards","fort-mchenry":"Fort McHenry","susquehanna":"Susquehanna River","delaware-line":"Delaware","pennsylvania-line":"Pennsylvania","delaware-memorial-bridge":"Delaware Memorial Bridge","phl-airport":"Philadelphia International Airport","philly-city-hall":"Philadelphia City Hall","independence-hall":"Independence Hall","ben-franklin-bridge":"Benjamin Franklin Bridge","rocky-steps":"Rocky Steps","maryland-state-house":"Maryland State House","naval-academy":"United States Naval Academy","trenton-battle":"Battle of Trenton","metlife-stadium":"MetLife Stadium","empire-state":"Empire State Building","one-wtc":"One World Trade Center","statue-of-liberty":"Statue of Liberty","newark-airport":"Newark Liberty International Airport","edison-lab-west-orange":"Thomas Edison National Historical Park","great-falls-paterson":"Great Falls of the Passaic River","rutgers-new-brunswick":"Rutgers University–New Brunswick","edison-tower-menlo-park":"Thomas Edison Center at Menlo Park","hadrosaurus-haddonfield":"Hadrosaurus","battleship-new-jersey":"USS New Jersey (BB-62)","cuomo-bridge":"Tappan Zee Bridge (2017–present)","gw-bridge":"George Washington Bridge","connecticut-line":"Connecticut","maritime-aquarium":"Maritime Aquarium at Norwalk","barnum-bridgeport":"Barnum Museum","yale":"Yale University","louis-lunch":"Louis' Lunch","pepes-wooster-street":"Frank Pepe Pizzeria Napoletana","mark-twain-house":"Mark Twain House","ct-capitol":"Connecticut State Capitol"};
 
@@ -288,11 +288,26 @@ function relation(o,t,dir){
   if (along < -40 && Math.abs(cross) < Math.abs(along)) side = "behind";
   else if (Math.abs(cross) <= 40) side = along >= 0 ? "ahead" : "behind";
   else side = cross > 0 ? "right" : "left";
+  // Nearly straight ahead and close to our line: "ahead", not a side we'd get wrong.
+  if ((side === "left" || side === "right") && Math.abs(rel) <= 20 && Math.abs(cross) <= 120) side = "ahead";
   return {d, rel, along, cross, side};
 }
 
 // ---------- Trigger engine (same rules as the iOS app) ----------
-const engine = {announced:{}, last:null, lastTown:null};
+const engine = {announced:{}, last:null, lastEnd:null, lastTown:null, good:null};
+// Recorded clip lengths (docs/audio/timings.json), for starting each story early enough.
+let timings = {};
+fetch("audio/timings.json").then(r => r.json()).then(t => { timings = t; }).catch(() => {});
+const SHIFT = {earlier: 8, normal: 0, later: -6};
+function storySeconds(p){
+  const kid = ageInfo()[3], t = p.source !== "wikipedia" && timings[`${p.id}.${kid ? "k" : "a"}.body`];
+  if (t) return 2.8 + t.d;
+  const body = p.facts ? (kid ? p.facts.kid : p.facts.adult) : kid ? (p.kidSummary || firstSentence(p.summary)) : p.summary;
+  const text = `Coming up on your right, in about half a mile: ${p.name}. ${body}`;
+  return text.split(/\s+/).length / (2.7 * prefs.rate) + (text.match(/[.!?]/g) || []).length * 0.35;
+}
+// Start 10 s plus 60% of the story's length before passing, up to a minute.
+const leadFor = p => Math.max(8, Math.min(60, 10 + 0.6 * storySeconds(p)) + (SHIFT[prefs.timing] ?? 0));
 // Places already told stay told for the whole trip, including the drive home, until "New trip".
 let simulating = false;
 const loadHeard = () => { try { return JSON.parse(localStorage.getItem("rg.heard") || "{}"); } catch { return {}; } };
@@ -301,12 +316,16 @@ const saveHeard = () => { if (!simulating) try { localStorage.setItem("rg.heard"
 const ageInfo = () => AGES.find(a => a[0] === prefs.age) || AGES[3];
 const reachOf = p => p.reachMeters || REACH[p.kind] || 600;
 function allows(p){
+  // Fail closed for little kids: Wikipedia places only from approved categories.
+  if (prefs.age === "littleKids" && p.source === "wikipedia" && !p.kidApproved) return false;
   return p.minAge <= ageInfo()[2] && p.priority >= FREQ[prefs.freq].minPri
     && (p.themes.length === 0 || p.themes.some(t => prefs.themes.includes(t)));
 }
-const direction = s => (s.speed >= 2.5 && s.course != null) ? s.course : null;
+// Sides only from a reliable course: moving at 5 mph or more. Slower, keep the last good heading for 10 minutes.
+const reliable = s => s.speed >= 2.24 && s.course != null;
+const direction = s => reliable(s) ? s.course : (engine.good && s.t - engine.good.t < 600e3 ? engine.good.course : null);
 function candidates(s){
-  const dir = direction(s), out = [];
+  const dir = direction(s), moving = reliable(s), out = [];
   for (const p of pois.values()) {
     if (!allows(p)) continue;
     if (engine.announced[p.id]) continue;
@@ -315,9 +334,9 @@ function candidates(s){
       if (engine.lastTown && s.t - engine.lastTown < 10*60e3) continue;
     }
     const r = relation(s.pos, p.pos, dir), reach = reachOf(p);
-    if (dir != null) {
+    if (moving) {
       if (Math.abs(r.cross) > reach || r.along < -30) continue;
-      if (r.along / s.speed > prefs.lead) continue;
+      if (r.along / s.speed > leadFor(p)) continue;
     } else if (r.d > Math.min(reach, 300)) continue;
     const tm = p.themes.filter(t => prefs.themes.includes(t)).length;
     out.push({p, r, score: p.priority*10 + tm*3 - r.d/250});
@@ -325,7 +344,9 @@ function candidates(s){
   return out.sort((a,b) => b.score - a.score);
 }
 function nextTrigger(s){
-  if (engine.last && s.t - engine.last < FREQ[prefs.freq].gap*1000) return null;
+  // The gap runs from the end of the last story.
+  const lastStory = Math.max(engine.last || 0, engine.lastEnd || 0);
+  if (lastStory && s.t - lastStory < FREQ[prefs.freq].gap*1000) return null;
   const c = candidates(s)[0];
   if (!c) return null;
   engine.announced[c.p.id] = s.t; engine.last = s.t; saveHeard();
@@ -406,6 +427,8 @@ const MATURE = ["massacre","murder","murdered","lynching","lynched","executed","
 const MODERATE = ["killed","casualties","died","death","deaths","battle","war","prison","wounded","shipwreck","disaster"];
 const TOWN = ["town in","city in","village in","census-designated place","neighborhood","unincorporated community","hamlet"];
 const SKIP = ["school","highway","road in","street in","station","apartment","office building","shopping","mall","company","hospital","radio","television","interchange"];
+// Kinds of place whose Wikipedia articles may be read to little kids (4–7), matched on the short description.
+const KID_OK = ["park","museum","zoo","aquarium","lake","river","creek","pond","bay","beach","island","bridge","mountain","peak","hill","waterfall","lighthouse","library","stadium","ballpark","forest","garden","farm","nature","preserve","reserve","wildlife","observatory","planetarium","statue","castle","dam","canal","trail","carousel","amusement","railroad","railway","airport"];
 function matchesAny(list, text){
   const lower = text.toLowerCase(), words = new Set(lower.split(/[^a-z']+/));
   return list.some(k => k.includes(" ") ? lower.includes(k) : words.has(k));
@@ -423,7 +446,8 @@ function wikiPOI(pg){
     : (has("history") && !has("architecture")) ? "historicSite" : "landmark";
   const minAge = matchesAny(MATURE, pg.title+" "+ex) ? 13 : matchesAny(MODERATE, pg.title+" "+ex) ? 8 : 0;
   return {id:`wiki-${pg.pageid}`, name: kind === "town" ? pg.title.replace(/,.*$/, "") : pg.title, pos:{lat:c.lat, lon:c.lon}, kind, themes: themes.length ? themes : ["history"],
-          minAge, summary: ex, desc: pg.description || "", pageid: pg.pageid, priority: kind === "town" ? 1 : 2, source:"wikipedia", url: pg.fullurl, img: pg.thumbnail?.source};
+          minAge, summary: ex, desc: pg.description || "", pageid: pg.pageid, priority: kind === "town" ? 1 : 2, source:"wikipedia",
+          kidApproved: kind === "town" || matchesAny(KID_OK, desc), url: pg.fullurl, img: pg.thumbnail?.source};
 }
 // ---------- Town facts: founded, named after, population, one notable fact ----------
 const STATES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming","District of Columbia"];
@@ -470,7 +494,6 @@ function townFacts(p, full){
     if (kid.length < 2) kid.push(pop < 2000 ? `Only about ${r} people live here. That's a small town!` : `About ${r} people live here.`);
   }
   if (notable) adult.push(notable);
-  if (notable && kid.length < 2) kid.push(firstSentence(notable));
   return {adult: adult.join(" "), kid: kid.join(" ")};
 }
 async function enrichTown(p){
@@ -726,6 +749,7 @@ function onPosition(pos){
 function handle(s){
   lastState = s;
   $("err").hidden = true;
+  if (reliable(s)) engine.good = {course: s.course, t: s.t};
   setSpeed(s.speed); setHeading(direction(s)); updateStats(s); moveCar(s); renderNext(s);
   maybeFetch(s); updatePlace(s);
   if (!active || speaking()) return;
@@ -735,7 +759,7 @@ function handle(s){
   current = n; log.unshift(n);
   $("count").textContent = log.length;
   showStory(n); renderLog(); drawMarkers();
-  narrate(n, () => hideStorySoon(n));
+  narrate(n, () => { engine.lastEnd = lastState ? lastState.t : Date.now(); hideStorySoon(n); });
 }
 async function keepAwake(){ try { if (navigator.wakeLock && active) wakeLock = await navigator.wakeLock.request("screen"); } catch {} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
@@ -744,7 +768,7 @@ function startTrip(sim){
   applyAudioSession();
   // A test drive gets a fresh memory and doesn't touch the real trip's.
   simulating = !!sim;
-  active = true; engine.announced = sim ? {} : loadHeard(); engine.last = null; engine.lastTown = null; anchor = null; spokenStates.clear();
+  active = true; engine.announced = sim ? {} : loadHeard(); engine.last = null; engine.lastEnd = null; engine.good = null; engine.lastTown = null; anchor = null; spokenStates.clear();
   trip.m = 0; trip.prev = null; trip.start = sim ? Date.now() : Date.now();
   $("idle").hidden = true; $("err").hidden = true;
   // Speaking from the tap unlocks audio on iPhone for the rest of the trip.
@@ -812,6 +836,7 @@ function renderSettings(){
   chips("ages", AGES, v => prefs.age === v, v => prefs.age = v);
   chips("themes", THEMES, v => prefs.themes.includes(v), v => prefs.themes = prefs.themes.includes(v) ? prefs.themes.filter(t => t !== v) : [...prefs.themes, v]);
   chips("freqs", Object.entries(FREQ).map(([k,f]) => [k,f.label]), v => prefs.freq === v, v => prefs.freq = v);
+  chips("timing", [["earlier","Earlier"],["normal","Normal"],["later","Later"]], v => prefs.timing === v, v => prefs.timing = v);
   chips("units", [["imperial","Miles"],["metric","Kilometers"]], v => prefs.units === v, v => { prefs.units = v; drawTicks(); });
   chips("sources", [["wiki","Include Wikipedia places"]], () => prefs.wiki, () => prefs.wiki = !prefs.wiki);
   chips("music", [["mix","Keep playing"],["pause","Pause it"]], v => prefs.music === v, v => { prefs.music = v; applyAudioSession(); });
@@ -819,11 +844,9 @@ function renderSettings(){
   $("voiceNote").textContent = prefs.voiceMode === "natural"
     ? "Hand-written stories play in a recorded natural voice. Wikipedia stories use the phone voice below."
     : "Everything is read by the phone voice below.";
-  $("lead").value = prefs.lead; $("leadVal").textContent = prefs.lead;
   $("rate").value = prefs.rate;
   renderWho();
 }
-$("lead").addEventListener("input", e => { prefs.lead = Number(e.target.value); $("leadVal").textContent = prefs.lead; save(); });
 $("rate").addEventListener("input", e => { prefs.rate = Number(e.target.value); save(); });
 $("voicePick").addEventListener("change", e => { prefs.voiceURI = e.target.value; save(); });
 $("previewVoice").addEventListener("click", () => { stopVoice(); speakText("Coming up on your right, in about half a mile: the Delaware Memorial Bridge. Two giant bridges, side by side, like twins."); });
@@ -845,7 +868,7 @@ fetch("data/curated_pois.json").then(r => r.json()).then(list => {
   drawMarkers();
 }).catch(e => showErr("Couldn't load the stories: " + e.message));
 // For automated tests.
-window.__rg = {pois, engine, compose, saveHeard, renderWho, setSimulating: v => { simulating = v; }};
+window.__rg = {pois, engine, compose, saveHeard, renderWho, setSimulating: v => { simulating = v; }, leadFor, storySeconds, candidates, relation, wikiPOI, allows, prefs, get timings(){ return timings; }};
 }
 </script>
 </body>

@@ -4,6 +4,8 @@
 Both apps play these clips: the iPhone app bundles the folder, the web app streams it.
 docs/audio/manifest.json remembers what each clip says, so after editing a story only the
 clips whose words changed are recorded again. Clips no longer needed are deleted.
+docs/audio/timings.json holds each clip's length and where its sentences start: the apps use
+the length to start a story early enough, and the sentence starts to resume after an interruption.
 
 Needs Kokoro (pip install kokoro-onnx soundfile) and ffmpeg, plus the model files
 kokoro-v1.0.onnx and voices-v1.0.bin from github.com/thewh1teagle/kokoro-onnx releases.
@@ -61,6 +63,27 @@ def jobs():
     return out
 
 
+def measure(path):
+    """Length in seconds, and sentence starts found from pauses of 0.45 s or more."""
+    d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                             capture_output=True, text=True, check=True).stdout)
+    log = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-af", "silencedetect=noise=-35dB:d=0.45",
+                          "-f", "null", "-"], capture_output=True, text=True).stderr
+    ends = [float(x) for x in re.findall(r"silence_end: ([0-9.]+)", log)]
+    starts = [0.0] + [round(max(0.0, e - 0.05), 2) for e in ends if e < d - 0.5]
+    return {"d": round(d, 2), "s": starts}
+
+
+def update_timings(wanted, redone):
+    path = os.path.join(OUT, "timings.json")
+    timings = json.load(open(path)) if os.path.exists(path) else {}
+    for name in wanted:
+        if name not in timings or name in redone:
+            timings[name] = measure(os.path.join(OUT, f"{name}.mp3"))
+    json.dump({n: timings[n] for n in sorted(timings) if n in wanted}, open(path, "w"), separators=(",", ":"))
+    print(f"timings for {len(wanted)} clips")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", help="folder holding kokoro-v1.0.onnx and voices-v1.0.bin")
@@ -76,6 +99,7 @@ def main():
     stale = [f for f in os.listdir(OUT) if f.endswith(".mp3") and f[:-4] not in wanted]
     print(f"{len(wanted)} clips: {len(todo)} to record, {len(stale)} to delete")
     if args.dry_run:
+        print("(dry run)")
         for n in todo: print("  record", n)
         for f in stale: print("  delete", f)
         return
@@ -100,6 +124,7 @@ def main():
                 json.dump(manifest, open(manifest_path, "w"), indent=0, sort_keys=True)
     json.dump({n: manifest[n] for n in sorted(manifest) if n in wanted}, open(manifest_path, "w"),
               indent=0, sort_keys=True, ensure_ascii=False)
+    update_timings(wanted, set(todo))
     print("done")
 
 

@@ -30,6 +30,10 @@ final class TripModel {
     /// The real trip's memory, set aside while a recorded drive replays.
     @ObservationIgnored private var savedEngine: TriggerEngine?
     @ObservationIgnored private var savedLog: [Narration] = []
+    /// The place being told about now, for rechecking after an interruption.
+    @ObservationIgnored private var currentPOI: POI?
+    /// Recorded clip lengths and sentence starts, bundled from docs/audio/timings.json.
+    @ObservationIgnored private let timings: [String: ClipTiming] = TripModel.loadTimings()
 
     private static let tripKey = "trip.v1"
 
@@ -40,6 +44,18 @@ final class TripModel {
 
     init() {
         location.onUpdate = { [weak self] state in self?.handle(state) }
+        narrator.timings = timings
+        // The gap before the next story starts when this one ends (E6).
+        narrator.onFinished = { [weak self] in
+            guard let self, self.currentPOI != nil else { return }   // not for the greeting or a replay
+            self.engine.finished(at: self.location.lastState?.timestamp ?? Date())
+            self.currentPOI = nil
+        }
+        // After a navigation prompt or call: finish the story only if the place is still ahead (E5).
+        narrator.shouldResume = { [weak self] in
+            guard let self, let poi = self.currentPOI, let state = self.location.lastState else { return true }
+            return self.engine.recheck(poi, state: state) != nil
+        }
         if let data = UserDefaults.standard.data(forKey: Self.tripKey),
            let saved = try? JSONDecoder().decode(SavedTrip.self, from: data) {
             engine.restore(announced: saved.announced)
@@ -139,6 +155,7 @@ final class TripModel {
 
         guard isActive else { return }
         if replayingDrive == nil { recorder.add(state) }
+        engine.observe(state)
         if let quietUntil {
             guard Date() >= quietUntil else { return }
             self.quietUntil = nil
@@ -146,15 +163,27 @@ final class TripModel {
         guard !narrator.isSpeaking else { return }
 
         engine.config.minGapSeconds = prefs.frequency.minGapSeconds
-        engine.config.leadTimeSeconds = prefs.leadTimeSeconds
-        guard let trigger = engine.next(state: state, pois: repository.pois, preferences: prefs) else { return }
+        let composer = NarrationComposer(preferences: prefs, tidier: tidier)
+        let timings = self.timings
+        // Each story starts early enough for its own length (E1).
+        guard let trigger = engine.next(state: state, pois: repository.pois, preferences: prefs,
+                                        storySeconds: { composer.estimatedSeconds(for: $0, timings: timings) })
+        else { return }
 
-        let narration = NarrationComposer(preferences: prefs, tidier: tidier).compose(trigger, at: state.timestamp)
+        let narration = composer.compose(trigger, at: state.timestamp)
         current = narration
+        currentPOI = trigger.poi
         log.insert(narration, at: 0)
         narrator.rate = prefs.speechRate
         narrator.say(narration.text, clips: narration.clips)
         if replayingDrive == nil { save() }
+    }
+
+    private static func loadTimings() -> [String: ClipTiming] {
+        guard let url = Bundle.main.url(forResource: "timings", withExtension: "json", subdirectory: "audio"),
+              let data = try? Data(contentsOf: url),
+              let timings = try? JSONDecoder().decode([String: ClipTiming].self, from: data) else { return [:] }
+        return timings
     }
 
     private func save() {
