@@ -18,7 +18,6 @@ struct DriveView: View {
             content
                 .background(Palette.background(scheme).ignoresSafeArea())
                 .toolbar { toolbar }
-                .toolbar(trip.motion == .moving && trip.isActive ? .hidden : .visible, for: .navigationBar)
                 .navigationBarTitleDisplayMode(.inline)
                 .sheet(isPresented: $showingSettings) { PreferencesView() }
                 .sheet(isPresented: $showingLog) { TripLogView() }
@@ -209,11 +208,15 @@ struct DriveView: View {
         DriveMap()
     }
 
+    /// While moving, only End trip stays up here: the trip log and settings wait until you stop.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button { showingLog = true } label: { Image(systemName: "list.bullet.rectangle") }
-                .accessibilityLabel("Trip log")
+        let moving = trip.motion == .moving && trip.isActive
+        if !moving {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { showingLog = true } label: { Image(systemName: "list.bullet.rectangle") }
+                    .accessibilityLabel("Trip log")
+            }
         }
         ToolbarItem(placement: .principal) {
             if trip.isActive {
@@ -223,9 +226,11 @@ struct DriveView: View {
                 Text("Roadtrip Guide").font(.headline)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { showingSettings = true } label: { Image(systemName: "slider.horizontal.3") }
-                .accessibilityLabel("Preferences")
+        if !moving {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showingSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                    .accessibilityLabel("Preferences")
+            }
         }
     }
 
