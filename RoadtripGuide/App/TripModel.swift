@@ -172,17 +172,6 @@ final class TripModel {
         return now.timeIntervalSince(fixAt) > Self.staleAfter && motion == .moving
     }
 
-    /// Light by day, dark at night, unless the driver picked one.
-    var colorScheme: ColorScheme? {
-        switch preferences.value.appearance {
-        case .light: return .light
-        case .dark: return .dark
-        case .automatic:
-            guard let c = location.lastState?.coordinate else { return nil }
-            return SolarTimes.isDaytime(at: now, at: c) ? .light : .dark
-        }
-    }
-
     /// "Next: Fort McHenry, in about 6 min", or nil.
     var upcomingText: String? {
         guard let upcoming else { return nil }

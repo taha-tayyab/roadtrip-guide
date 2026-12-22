@@ -27,7 +27,6 @@ struct DriveView: View {
                 .sheet(isPresented: $showingLog) { TripLogView() }
                 .fullScreenCover(isPresented: onboardingBinding) { OnboardingView() }
         }
-        .preferredColorScheme(trip.colorScheme)
     }
 
     @ViewBuilder

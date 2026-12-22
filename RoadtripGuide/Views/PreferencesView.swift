@@ -48,16 +48,6 @@ struct PreferencesForm: View {
         }
 
         Section {
-            Picker("Screen", selection: $store.value.appearance) {
-                ForEach(Appearance.allCases) { Text($0.displayName).tag($0) }
-            }
-        } header: {
-            Text("Screen")
-        } footer: {
-            Text("Dark after sunset and light after sunrise, where you are.")
-        }
-
-        Section {
             Toggle("Lock settings while moving", isOn: $lockWhileMoving)
         } header: {
             Text("Driving")
