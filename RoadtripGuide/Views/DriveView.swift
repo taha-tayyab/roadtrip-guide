@@ -12,6 +12,8 @@ struct DriveView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var showingSettings = false
     @State private var showingLog = false
+    /// Opt-in: hide the trip log and settings while the car is moving. Off by default.
+    @AppStorage("lockWhileMoving") private var lockWhileMoving = false
 
     var body: some View {
         NavigationStack {
@@ -208,11 +210,12 @@ struct DriveView: View {
         DriveMap()
     }
 
-    /// While moving, only End trip stays up here: the trip log and settings wait until you stop.
+    /// The trip log, End trip and settings are always up here, unless "Lock while moving" is on,
+    /// which hides the log and settings until the car stops. End trip never hides.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        let moving = trip.motion == .moving && trip.isActive
-        if !moving {
+        let locked = lockWhileMoving && trip.motion == .moving && trip.isActive
+        if !locked {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showingLog = true } label: { Image(systemName: "list.bullet.rectangle") }
                     .accessibilityLabel("Trip log")
@@ -226,7 +229,7 @@ struct DriveView: View {
                 Text("Roadtrip Guide").font(.headline)
             }
         }
-        if !moving {
+        if !locked {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingSettings = true } label: { Image(systemName: "slider.horizontal.3") }
                     .accessibilityLabel("Preferences")

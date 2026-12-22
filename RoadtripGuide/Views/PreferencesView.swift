@@ -4,6 +4,7 @@ import SwiftUI
 /// The preferences form, shared by onboarding and the settings sheet.
 struct PreferencesForm: View {
     @Environment(TripModel.self) private var trip
+    @AppStorage("lockWhileMoving") private var lockWhileMoving = false
     /// First-time setup asks only who's in the car and which themes.
     var firstTime = false
 
@@ -54,6 +55,14 @@ struct PreferencesForm: View {
             Text("Screen")
         } footer: {
             Text("Dark after sunset and light after sunrise, where you are.")
+        }
+
+        Section {
+            Toggle("Lock settings while moving", isOn: $lockWhileMoving)
+        } header: {
+            Text("Driving")
+        } footer: {
+            Text("Hides the trip log and these settings while the car is moving, so the driver isn't tempted. End trip always stays.")
         }
 
         Section {
