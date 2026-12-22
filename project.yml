@@ -49,6 +49,7 @@ targets:
         # Lets a voice server on the same Wi-Fi (http://192.168.x.x:8080) be used for testing.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Roadtrip Guide can use a voice server on your Wi-Fi, such as one running on your Mac, to read Wikipedia stories in its natural voice.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.roadtripguide

@@ -9,3 +9,5 @@ __pycache__/
 RoadtripGuideWidget/Info.plist
 server/cache/
 server/models/
+server/.venv/
+server/.token

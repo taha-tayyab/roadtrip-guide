@@ -76,6 +76,20 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 
 Wikipedia stories are made in the same voice as the recorded stops by a small server (`server/`). It runs Kokoro, a free open voice model, on its own CPU: no API key, no per-character cost. A 10-second story takes about 2.5 seconds on 4 cores, and every story is cached, so it's only made once.
 
+**On your Mac, for testing at home** (no Docker needed; the first run downloads the 340 MB voice model):
+
+```bash
+brew install ffmpeg python@3.12
+```
+
+```bash
+server/run_on_mac.sh
+```
+
+It prints the address and a token to enter in the app (Preferences › Voice), keeps the Mac awake while it runs, and the iPhone must be on the same Wi-Fi. Allow the **Local Network** prompt on the phone, and the incoming-connection prompt on the Mac if one appears.
+
+**With Docker**, anywhere:
+
 ```bash
 docker build -t roadtrip-voice server
 ```
