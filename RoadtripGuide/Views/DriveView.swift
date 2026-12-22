@@ -3,7 +3,8 @@ import RoadtripCore
 import SwiftUI
 
 /// The driving screen. One state at a time (see `DriveScreen`); while moving it shows at most a
-/// direction, a title and one status line, with four big controls and no pop-ups.
+/// direction, a title and one status line, with four big controls and no pop-ups. The map fills
+/// the screen and everything else floats over it on Liquid Glass.
 struct DriveView: View {
     @Environment(TripModel.self) private var trip
     @Environment(\.verticalSizeClass) private var verticalSize
@@ -20,6 +21,7 @@ struct DriveView: View {
             content
                 .background(Palette.background(scheme).ignoresSafeArea())
                 .toolbar { toolbar }
+                .toolbar(isDriving ? .hidden : .visible, for: .navigationBar)
                 .navigationBarTitleDisplayMode(.inline)
                 .sheet(isPresented: $showingSettings) { PreferencesView() }
                 .sheet(isPresented: $showingLog) { TripLogView() }
@@ -44,37 +46,106 @@ struct DriveView: View {
         .drivingTransition(value: screen, reduceMotion: reduceMotion)
     }
 
-    // MARK: - Moving layouts
-
-    /// Portrait: state on top, map, then the four controls. Landscape: state on the left, map on the
-    /// right, controls on the passenger edge. Large text drops the map, never the title.
-    @ViewBuilder
-    private func driving(_ screen: DriveScreen) -> some View {
-        let showMap = !typeSize.isAccessibilitySize
-        if verticalSize == .compact {
-            HStack(spacing: 16) {
-                statePanel(screen).frame(maxWidth: .infinity)
-                if showMap { map.clipShape(RoundedRectangle(cornerRadius: 16)).frame(maxWidth: .infinity) }
-                controls(columns: 1).frame(width: 150)
-            }
-            .padding()
-        } else {
-            VStack(spacing: 16) {
-                statePanel(screen)
-                if showMap { map.clipShape(RoundedRectangle(cornerRadius: 16)) } else { Spacer() }
-                controls(columns: 2)
-            }
-            .padding()
+    private var isDriving: Bool {
+        switch trip.screen {
+        case .between, .story, .quiet, .weakSignal: true
+        case .ready, .ended, .detail: false
         }
     }
 
+    // MARK: - Moving layouts
+
+    /// Portrait: the top bar, then the state card and the four controls along the bottom.
+    /// Landscape: state on the left, controls on the passenger edge. Large text drops the map,
+    /// never the title.
     @ViewBuilder
-    private func statePanel(_ screen: DriveScreen) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func driving(_ screen: DriveScreen) -> some View {
+        let showMap = !typeSize.isAccessibilitySize
+        ZStack {
+            if showMap { DriveMap().ignoresSafeArea() }
+            if verticalSize == .compact {
+                HStack(alignment: .bottom, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        topBar
+                        Spacer(minLength: 0)
+                        GlassGroup { stateCard(screen) }
+                    }
+                    .frame(maxWidth: 460)
+                    Spacer(minLength: 0)
+                    GlassGroup { controls(columns: 1) }
+                        .frame(width: 140)
+                }
+                .padding(12)
+            } else {
+                VStack(spacing: 10) {
+                    topBar
+                    Spacer(minLength: 0)
+                    GlassGroup {
+                        VStack(spacing: 10) {
+                            stateCard(screen)
+                            controls(columns: typeSize > .xLarge ? 2 : 4)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+            }
+        }
+    }
+
+    /// End trip, the speed, the trip log and settings. "Lock settings while moving" hides the
+    /// log and settings while moving; End trip never hides.
+    private var topBar: some View {
+        let locked = lockWhileMoving && trip.motion == .moving && trip.isActive
+        return GlassGroup {
+            HStack(spacing: 8) {
+                if trip.isActive {
+                    Button { trip.endTrip() } label: {
+                        Label("End trip", systemImage: "xmark")
+                            .font(.headline)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 44)
+                            .contentShape(Capsule())
+                    }
+                    .glass(Capsule(), interactive: true)
+                }
+                Spacer(minLength: 0)
+                if let state = trip.location.lastState {
+                    Text(Format.speed(state.speed, units: trip.preferences.value.units))
+                        .font(.system(size: 22, weight: .heavy).monospacedDigit())
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .glass(Capsule())
+                        .accessibilityLabel("Speed")
+                        .accessibilityValue(Format.speed(state.speed, units: trip.preferences.value.units))
+                }
+                Spacer(minLength: 0)
+                if !locked {
+                    roundButton("list.bullet", label: "Trip log") { showingLog = true }
+                    roundButton("slider.horizontal.3", label: "Preferences") { showingSettings = true }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.ink(scheme))
+    }
+
+    private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .glass(Circle(), interactive: true)
+        .accessibilityLabel(label)
+    }
+
+    /// The one card over the map: what's next, the story playing, or Quiet.
+    private func stateCard(_ screen: DriveScreen) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             if let drive = trip.replayingDrive {
-                Label("Replaying \(drive)", systemImage: "play.circle")
-                    .font(.headline)
-                    .foregroundStyle(Palette.caution(scheme))
+                eyebrow("Replaying \(drive)", color: Palette.caution(scheme))
             }
             switch screen {
             case .story: storyPanel
@@ -83,78 +154,82 @@ struct DriveView: View {
             default: betweenPanel
             }
         }
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(Palette.ink(scheme))
+        .glass(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 
-    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 40
+    private func eyebrow(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 14, weight: .bold))
+            .tracking(0.8)
+            .textCase(.uppercase)
+            .foregroundStyle(color)
+            .lineLimit(1)
+    }
 
-    /// Side arrow with words, the title on a highway sign, and progress.
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
+
+    /// The side badge with words, the title, and progress.
     @ViewBuilder
     private var storyPanel: some View {
         if let n = trip.current {
             if trip.isSignalWeak {
                 statusLine("Weak GPS: sides paused", systemImage: "location.slash")
             } else {
-                SideArrow(side: n.side, isCrossing: n.isCrossing == true)
-                    .foregroundStyle(Palette.ink(scheme))
+                let crossing = n.isCrossing == true
+                HStack(spacing: 12) {
+                    Image(systemName: SideArrow.symbol(side: n.side, isCrossing: crossing))
+                        .font(.system(size: 28, weight: .black))
+                        .foregroundStyle(Palette.onAccent(scheme))
+                        .frame(width: 56, height: 56)
+                        .background(Palette.accent(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .accessibilityHidden(true)
+                    Text(SideArrow.words(side: n.side, isCrossing: crossing))
+                        .font(.system(size: 22, weight: .heavy))
+                        .textCase(.uppercase)
+                        .foregroundStyle(Palette.accent(scheme))
+                }
+                .accessibilityElement(children: .combine)
             }
-            HighwaySign {
-                Text(n.displayTitle ?? n.title)
-                    .font(.system(size: titleSize, weight: .bold))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            Text(n.displayTitle ?? n.title)
+                .font(.system(size: titleSize, weight: .bold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .accessibilityAddTraits(.isHeader)
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 ProgressView(value: trip.narrator.progress())
-                    .tint(Palette.sign)
+                    .tint(Palette.accent(scheme))
                     .accessibilityLabel("Story progress")
                     .accessibilityValue("\(Int(trip.narrator.progress() * 100)) percent")
             }
             Button("I'm a passenger: show more") { trip.showMore() }
                 .font(.headline)
-                .foregroundStyle(Palette.ink(scheme))
-                .underline()
+                .foregroundStyle(Palette.dim(scheme))
                 .frame(minHeight: 44)
         }
     }
 
-    /// Calm: the next place and how far off, the speed, one status line.
+    /// Calm: the next place, one status line.
     private var betweenPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HighwaySign {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let next = trip.upcomingText {
-                        Text(next)
-                            .font(.system(size: 26, weight: .bold))
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                    } else {
-                        Text("Listening for places")
-                            .font(.system(size: 26, weight: .bold))
-                    }
-                }
-            }
-            HStack(alignment: .firstTextBaseline) {
-                if let state = trip.location.lastState {
-                    Text(Format.speed(state.speed, units: trip.preferences.value.units))
-                        .font(.system(size: 34, weight: .heavy).monospacedDigit())
-                        .foregroundStyle(Palette.ink(scheme))
-                }
-                Spacer()
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            eyebrow("Up next", color: Palette.accent(scheme))
+            Text(trip.upcomingText ?? "Listening for places")
+                .font(.system(size: 28, weight: .bold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
             statusLine(statusText, systemImage: statusSymbol)
         }
     }
 
     private var quietPanel: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HighwaySign {
-                Label("Quiet until \(Format.time(trip.quietUntil ?? .now))", systemImage: "moon.zzz.fill")
-                    .font(.system(size: 30, weight: .bold))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            eyebrow("Quiet", color: Palette.dim(scheme))
+            Label("Until \(Format.time(trip.quietUntil ?? .now))", systemImage: "moon.zzz.fill")
+                .font(.system(size: 28, weight: .bold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
             Button { trip.resume() } label: { Label("Resume", systemImage: "speaker.wave.2.fill") }
                 .buttonStyle(DrivingButtonStyle(prominent: true))
         }
@@ -190,15 +265,16 @@ struct DriveView: View {
     // MARK: - The four controls
 
     private func controls(columns: Int) -> some View {
-        let grid = Array(repeating: GridItem(.flexible(), spacing: 12), count: columns)
-        return LazyVGrid(columns: grid, spacing: 12) {
+        let grid = Array(repeating: GridItem(.flexible(), spacing: 8), count: columns)
+        return LazyVGrid(columns: grid, spacing: 8) {
             Button { trip.replay() } label: { Label("Replay", systemImage: "arrow.counterclockwise") }
                 .disabled(trip.current == nil)
             Button { trip.skip() } label: { Label("Skip", systemImage: "forward.fill") }
                 .disabled(!trip.isTellingStory)
             Button { trip.quiet(minutes: 30) } label: { Label("Quiet", systemImage: "moon.zzz") }
                 .accessibilityHint("No stories for 30 minutes")
-            Button { trip.whatsAround() } label: { Label("What's around?", systemImage: "binoculars.fill") }
+            Button { trip.whatsAround() } label: { Label("Around", systemImage: "binoculars.fill") }
+                .buttonStyle(DrivingButtonStyle(prominent: true))
                 .accessibilityLabel("What's around here?")
         }
         .buttonStyle(DrivingButtonStyle())
@@ -206,12 +282,7 @@ struct DriveView: View {
 
     // MARK: - Map and toolbar
 
-    private var map: some View {
-        DriveMap()
-    }
-
-    /// The trip log, End trip and settings are always up here, unless "Lock while moving" is on,
-    /// which hides the log and settings until the car stops. End trip never hides.
+    /// The bar for the start, recap and detail screens; while driving, `topBar` replaces it.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         let locked = lockWhileMoving && trip.motion == .moving && trip.isActive
@@ -258,10 +329,12 @@ struct DriveMap: View {
                         .foregroundStyle(.white)
                         .padding(6)
                         .background(poi.source == .curated ? Palette.sign : Color.blue, in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 1.5))
                 }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapControls { }
         .accessibilityLabel("Map of nearby places")
     }
 }

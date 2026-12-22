@@ -13,6 +13,41 @@ enum Palette {
     static func ink(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0xF4F5F2) : Color(hex: 0x15171A) }
     static func dim(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0xB4B9BE) : Color(hex: 0x3D4148) }
     static func caution(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0xFFD23F) : Color(hex: 0x7A4A00) }
+    /// The one accent: the side badge, the main button, progress. Dark text on mint 12:1;
+    /// white on forest 7.6:1.
+    static func accent(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x3DDC84) : Color(hex: 0x07603A) }
+    static func onAccent(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x04140B) : .white }
+}
+
+// MARK: - Liquid Glass
+
+extension View {
+    /// Liquid Glass on iOS 26 and later; a frosted material before that. With Reduce Transparency
+    /// on, the system makes both nearly opaque, so text stays readable over the map.
+    @ViewBuilder
+    func glass(_ shape: some Shape, interactive: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(interactive ? Glass.regular.interactive() : Glass.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 1))
+        }
+    }
+}
+
+/// Glass pieces near each other share one container so they render and animate together. The
+/// spacing is small on purpose: pieces with a normal gap between them stay apart.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 4
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
 }
 
 extension Color {
@@ -22,18 +57,18 @@ extension Color {
     }
 }
 
-/// The green highway sign the story title sits on: white text, white inset border.
+/// The title card used outside the drive (start, recap, detail): big ink text on glass.
+/// (Kept under its old name; it used to be a green highway sign.)
 struct HighwaySign<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
     @ViewBuilder var content: Content
 
     var body: some View {
         content
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
+            .foregroundStyle(Palette.ink(scheme))
+            .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.sign, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.signBorder, lineWidth: 3).padding(5))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
@@ -68,7 +103,9 @@ struct SideArrow: View {
         }
     }
 
-    private var symbol: String {
+    private var symbol: String { Self.symbol(side: side, isCrossing: isCrossing) }
+
+    static func symbol(side: Side?, isCrossing: Bool) -> String {
         if isCrossing { return "arrow.up" }
         switch side {
         case .left: return "arrow.left"
@@ -80,21 +117,31 @@ struct SideArrow: View {
     }
 }
 
-/// The four controls you can use while moving: at least 76 pt, icon plus a word.
+/// The four controls you can use while moving: at least 76 pt, icon plus a word. Glass that
+/// reacts to touch; the prominent one is solid accent.
 struct DrivingButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var isEnabled
     var prominent = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let label = configuration.label
             .font(.system(size: 17, weight: .bold))
             .labelStyle(StackedLabelStyle())
             .frame(maxWidth: .infinity, minHeight: 76)
-            .foregroundStyle(prominent ? .white : Palette.ink(scheme))
-            .background(prominent ? Palette.sign : Palette.panel(scheme), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.dim(scheme).opacity(0.5), lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .foregroundStyle(prominent ? Palette.onAccent(scheme) : Palette.ink(scheme))
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(shape)
+        Group {
+            if prominent {
+                label.background(Palette.accent(scheme), in: shape)
+            } else {
+                label.glass(shape, interactive: true)
+            }
+        }
+        .scaleEffect(configuration.isPressed ? 0.96 : 1)
+        .animation(.spring(duration: 0.2), value: configuration.isPressed)
     }
 }
 
