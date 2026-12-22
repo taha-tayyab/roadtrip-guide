@@ -292,12 +292,10 @@ struct DriveView: View {
                     .accessibilityLabel("Trip log")
             }
         }
-        ToolbarItem(placement: .principal) {
-            if trip.isActive {
+        if trip.isActive {
+            ToolbarItem(placement: .principal) {
                 Button("End trip", role: .destructive) { trip.endTrip() }
                     .font(.headline)
-            } else {
-                Text("Roadtrip Guide").font(.headline)
             }
         }
         if !locked {

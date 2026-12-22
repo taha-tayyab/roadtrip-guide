@@ -57,8 +57,7 @@ extension Color {
     }
 }
 
-/// The title card used outside the drive (start, recap, detail): big ink text on glass.
-/// (Kept under its old name; it used to be a green highway sign.)
+/// A screen's big title, in ink. (Kept under its old name; it used to be a green highway sign.)
 struct HighwaySign<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @ViewBuilder var content: Content
@@ -66,9 +65,7 @@ struct HighwaySign<Content: View>: View {
     var body: some View {
         content
             .foregroundStyle(Palette.ink(scheme))
-            .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
@@ -123,6 +120,8 @@ struct DrivingButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var isEnabled
     var prominent = false
+    /// For buttons inside a glass card (glass on glass looks muddy): a light ink fill instead.
+    var tinted = false
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -136,6 +135,8 @@ struct DrivingButtonStyle: ButtonStyle {
         Group {
             if prominent {
                 label.background(Palette.accent(scheme), in: shape)
+            } else if tinted {
+                label.background(Palette.ink(scheme).opacity(0.07), in: shape)
             } else {
                 label.glass(shape, interactive: true)
             }
