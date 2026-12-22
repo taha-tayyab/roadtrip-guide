@@ -105,12 +105,14 @@ public final class GeoTidier: @unchecked Sendable {
 
     public func reset() { spokenStates = [] }
 
-    public func tidy(_ text: String) -> String {
+    /// `rememberStates: false` reads text on screen without changing what's been said aloud;
+    /// on screen every state stays in.
+    public func tidy(_ text: String, rememberStates: Bool = true) -> String {
         var t = text.regexReplacing(#"\s*\((CDP|census-designated place)\)"#, with: "", caseInsensitive: true)
             .regexReplacing(#",? United States(?=[ .,]|$)"#, with: "")
         for state in Self.states {
             let pattern = #",\s*"# + NSRegularExpression.escapedPattern(for: state) + #"(?=[\s.,;)]|$)"#
-            guard t.regexMatches(pattern) else { continue }
+            guard t.regexMatches(pattern), rememberStates else { continue }
             if spokenStates.contains(state) {
                 t = t.regexReplacing(pattern, with: "")
             } else {

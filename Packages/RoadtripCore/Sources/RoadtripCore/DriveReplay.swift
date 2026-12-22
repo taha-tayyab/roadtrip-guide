@@ -44,7 +44,7 @@ public enum DriveReplay {
             let length = composer.estimatedSeconds(for: trigger.poi, timings: timings)
             let intro = trigger.poi.source == .curated && !timings.isEmpty
                 ? StoryLength.recordedIntroSeconds
-                : StoryLength.spokenSeconds(composer.introduction(for: trigger, kid: preferences.ageBand.usesKidText,
+                : StoryLength.spokenSeconds(composer.introduction(for: trigger, kid: preferences.effectiveWording != .grownUps,
                                                                   visible: trigger.poi.isVisible(on: state.timestamp)),
                                             rate: preferences.speechRate)
             let start = state.timestamp

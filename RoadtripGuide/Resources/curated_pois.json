@@ -18,7 +18,8 @@
     "reachMeters": 1200,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Lexington Battle Green"
   },
   {
     "id": "paul-revere-capture-site",
@@ -38,7 +39,9 @@
     "reachMeters": 800,
     "priority": 4,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Minute Man National Historical Park",
+    "shortName": "Paul Revere Capture Site"
   },
   {
     "id": "orchard-house",
@@ -60,7 +63,8 @@
     "reachMeters": 300,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Orchard House"
   },
   {
     "id": "walden-pond",
@@ -82,7 +86,8 @@
     "reachMeters": 2500,
     "priority": 4,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Walden Pond"
   },
   {
     "id": "old-north-bridge",
@@ -104,7 +109,8 @@
     "reachMeters": 500,
     "priority": 5,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Old North Bridge"
   },
   {
     "id": "bunker-hill-monument",
@@ -126,7 +132,8 @@
     "reachMeters": 2000,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Bunker Hill Monument"
   },
   {
     "id": "reston-lake-anne",
@@ -146,7 +153,8 @@
     "reachMeters": 3000,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Reston, Virginia"
   },
   {
     "id": "udvar-hazy",
@@ -166,7 +174,9 @@
     "reachMeters": 2500,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Steven F. Udvar-Hazy Center",
+    "shortName": "Udvar-Hazy Center"
   },
   {
     "id": "dulles-terminal",
@@ -186,7 +196,9 @@
     "reachMeters": 2000,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Washington Dulles International Airport",
+    "shortName": "Dulles Airport"
   },
   {
     "id": "falls-church",
@@ -206,7 +218,8 @@
     "reachMeters": 800,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "The Falls Church"
   },
   {
     "id": "iwo-jima-memorial",
@@ -227,7 +240,9 @@
     "reachMeters": 800,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Marine Corps War Memorial",
+    "shortName": "Iwo Jima Memorial"
   },
   {
     "id": "pentagon",
@@ -247,7 +262,8 @@
     "reachMeters": 1500,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "The Pentagon"
   },
   {
     "id": "washington-monument",
@@ -267,7 +283,8 @@
     "reachMeters": 4000,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Washington Monument"
   },
   {
     "id": "us-capitol",
@@ -287,7 +304,8 @@
     "reachMeters": 4000,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "United States Capitol"
   },
   {
     "id": "potomac-legion-bridge",
@@ -307,7 +325,8 @@
     "reachMeters": 2000,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "American Legion Bridge"
   },
   {
     "id": "clara-barton-glen-echo",
@@ -327,7 +346,8 @@
     "reachMeters": 1500,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Clara Barton National Historic Site"
   },
   {
     "id": "dc-temple",
@@ -347,7 +367,8 @@
     "reachMeters": 1200,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Washington D.C. Temple"
   },
   {
     "id": "nih-bethesda",
@@ -366,7 +387,9 @@
     "reachMeters": 1500,
     "priority": 2,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "National Institutes of Health",
+    "shortName": "NIH"
   },
   {
     "id": "goddard",
@@ -386,7 +409,9 @@
     "reachMeters": 2500,
     "priority": 4,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Goddard Space Flight Center",
+    "shortName": "NASA Goddard"
   },
   {
     "id": "takoma-park",
@@ -405,7 +430,8 @@
     "reachMeters": 2500,
     "priority": 2,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Takoma Park, Maryland"
   },
   {
     "id": "fitzgerald-grave",
@@ -425,7 +451,9 @@
     "reachMeters": 800,
     "priority": 2,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "F. Scott Fitzgerald",
+    "shortName": "F. Scott Fitzgerald's grave"
   },
   {
     "id": "baltimore-stadiums",
@@ -445,7 +473,8 @@
     "reachMeters": 1500,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Oriole Park at Camden Yards"
   },
   {
     "id": "fort-mchenry",
@@ -466,7 +495,8 @@
     "reachMeters": 2500,
     "priority": 5,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Fort McHenry"
   },
   {
     "id": "susquehanna",
@@ -486,7 +516,8 @@
     "reachMeters": 2500,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Susquehanna River"
   },
   {
     "id": "delaware-line",
@@ -505,7 +536,8 @@
     "reachMeters": 3000,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Delaware"
   },
   {
     "id": "pennsylvania-line",
@@ -525,7 +557,8 @@
     "reachMeters": 3000,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Pennsylvania"
   },
   {
     "id": "delaware-memorial-bridge",
@@ -545,7 +578,8 @@
     "reachMeters": 2500,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Delaware Memorial Bridge"
   },
   {
     "id": "phl-airport",
@@ -564,7 +598,9 @@
     "reachMeters": 1500,
     "priority": 2,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Philadelphia International Airport",
+    "shortName": "Philadelphia Airport"
   },
   {
     "id": "philly-city-hall",
@@ -585,7 +621,8 @@
     "reachMeters": 1500,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Philadelphia City Hall"
   },
   {
     "id": "independence-hall",
@@ -605,7 +642,8 @@
     "reachMeters": 1200,
     "priority": 5,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Independence Hall"
   },
   {
     "id": "ben-franklin-bridge",
@@ -625,7 +663,8 @@
     "reachMeters": 1500,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Benjamin Franklin Bridge"
   },
   {
     "id": "rocky-steps",
@@ -646,7 +685,9 @@
     "reachMeters": 800,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Rocky Steps",
+    "shortName": "The Rocky Steps"
   },
   {
     "id": "maryland-state-house",
@@ -666,7 +707,8 @@
     "reachMeters": 1200,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Maryland State House"
   },
   {
     "id": "naval-academy",
@@ -687,7 +729,8 @@
     "reachMeters": 1200,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "United States Naval Academy"
   },
   {
     "id": "trenton-battle",
@@ -707,7 +750,8 @@
     "reachMeters": 14000,
     "priority": 5,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Battle of Trenton"
   },
   {
     "id": "metlife-stadium",
@@ -726,7 +770,8 @@
     "reachMeters": 2500,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "MetLife Stadium"
   },
   {
     "id": "empire-state",
@@ -746,7 +791,8 @@
     "reachMeters": 9000,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Empire State Building"
   },
   {
     "id": "one-wtc",
@@ -766,7 +812,8 @@
     "reachMeters": 10000,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "One World Trade Center"
   },
   {
     "id": "statue-of-liberty",
@@ -786,7 +833,8 @@
     "reachMeters": 5000,
     "priority": 5,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Statue of Liberty"
   },
   {
     "id": "newark-airport",
@@ -805,7 +853,9 @@
     "reachMeters": 2000,
     "priority": 2,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Newark Liberty International Airport",
+    "shortName": "Newark Airport"
   },
   {
     "id": "edison-lab-west-orange",
@@ -825,7 +875,9 @@
     "reachMeters": 2500,
     "priority": 4,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Thomas Edison National Historical Park",
+    "shortName": "Edison's Lab"
   },
   {
     "id": "great-falls-paterson",
@@ -846,7 +898,9 @@
     "reachMeters": 4000,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Great Falls of the Passaic River",
+    "shortName": "Great Falls"
   },
   {
     "id": "rutgers-new-brunswick",
@@ -866,7 +920,8 @@
     "reachMeters": 3000,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Rutgers University–New Brunswick"
   },
   {
     "id": "edison-tower-menlo-park",
@@ -887,7 +942,8 @@
     "reachMeters": 3000,
     "priority": 5,
     "source": "curated",
-    "visible": "seasonal"
+    "visible": "seasonal",
+    "wikipedia": "Thomas Edison Center at Menlo Park"
   },
   {
     "id": "hadrosaurus-haddonfield",
@@ -908,7 +964,8 @@
     "reachMeters": 3500,
     "priority": 5,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Hadrosaurus"
   },
   {
     "id": "battleship-new-jersey",
@@ -929,7 +986,8 @@
     "reachMeters": 1500,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "USS New Jersey (BB-62)"
   },
   {
     "id": "cuomo-bridge",
@@ -950,7 +1008,8 @@
     "reachMeters": 3000,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Tappan Zee Bridge (2017–present)"
   },
   {
     "id": "gw-bridge",
@@ -970,7 +1029,8 @@
     "reachMeters": 2500,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "George Washington Bridge"
   },
   {
     "id": "connecticut-line",
@@ -989,7 +1049,8 @@
     "reachMeters": 3000,
     "priority": 4,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Connecticut"
   },
   {
     "id": "maritime-aquarium",
@@ -1009,7 +1070,8 @@
     "reachMeters": 1500,
     "priority": 2,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Maritime Aquarium at Norwalk"
   },
   {
     "id": "barnum-bridgeport",
@@ -1030,7 +1092,8 @@
     "reachMeters": 3000,
     "priority": 4,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Barnum Museum"
   },
   {
     "id": "yale",
@@ -1051,7 +1114,8 @@
     "reachMeters": 1500,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Yale University"
   },
   {
     "id": "louis-lunch",
@@ -1071,7 +1135,8 @@
     "reachMeters": 600,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Louis' Lunch"
   },
   {
     "id": "pepes-wooster-street",
@@ -1091,7 +1156,8 @@
     "reachMeters": 700,
     "priority": 3,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Frank Pepe Pizzeria Napoletana"
   },
   {
     "id": "mark-twain-house",
@@ -1112,7 +1178,8 @@
     "reachMeters": 1500,
     "priority": 4,
     "source": "curated",
-    "visible": "no"
+    "visible": "no",
+    "wikipedia": "Mark Twain House"
   },
   {
     "id": "ct-capitol",
@@ -1132,6 +1199,7 @@
     "reachMeters": 1500,
     "priority": 3,
     "source": "curated",
-    "visible": "yes"
+    "visible": "yes",
+    "wikipedia": "Connecticut State Capitol"
   }
 ]

@@ -31,6 +31,8 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
     /// Text being read by the phone's voice, and how far it has got.
     @ObservationIgnored private var speechText: String?
     @ObservationIgnored private var spokenLocation = 0
+    /// Every clip of the current story, for the progress bar.
+    @ObservationIgnored private var storyClips: [String] = []
     /// Bumped on every new narration or stop, so late callbacks from an earlier one are ignored.
     @ObservationIgnored private var generation = 0
 
@@ -66,6 +68,7 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         isSpeaking = true
         isInterrupted = false
         let found = Self.clipURLs(names)
+        storyClips = found?.map(\.name) ?? []
         activateSession { [weak self] in
             guard let self else { return }
             if let found {
@@ -75,6 +78,21 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
                 self.speak(text)
             }
         }
+    }
+
+    /// How far through the story it is, 0 to 1. Not observed: read it from a TimelineView.
+    func progress() -> Double {
+        guard isSpeaking else { return 0 }
+        if !storyClips.isEmpty {
+            let lengths = storyClips.map { timings[$0]?.d ?? 0 }
+            let total = lengths.reduce(0, +)
+            guard total > 0 else { return 0 }
+            let done = storyClips.count - clips.count
+            let elapsed = lengths.prefix(max(0, done)).reduce(0, +) + (player?.currentTime ?? 0)
+            return min(1, elapsed / total)
+        }
+        guard let text = speechText, !text.isEmpty else { return 0 }
+        return min(1, Double(spokenLocation) / Double((text as NSString).length))
     }
 
     func stop() {

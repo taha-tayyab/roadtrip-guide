@@ -4,6 +4,8 @@ import SwiftUI
 /// The preferences form, shared by onboarding and the settings sheet.
 struct PreferencesForm: View {
     @Environment(TripModel.self) private var trip
+    /// First-time setup asks only who's in the car and which themes.
+    var firstTime = false
 
     var body: some View {
         @Bindable var store = trip.preferences
@@ -27,40 +29,66 @@ struct PreferencesForm: View {
                 }
             }
 
-            Section {
-                Picker("How often", selection: $store.value.frequency) {
-                    ForEach(NarrationFrequency.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Stories start", selection: $store.value.timing) {
-                    ForEach(StoryTiming.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Pacing")
-            } footer: {
-                Text("Longer stories start earlier, so you hear the name before you pass. Earlier or Later shifts every story by a few seconds.")
-            }
+            if !firstTime { moreSettings(store) }
+        }
+    }
 
-            Section("Voice") {
-                VStack(alignment: .leading) {
-                    Text("Speaking speed")
-                    Slider(value: $store.value.speechRate, in: 0.35...0.6)
-                }
-                Button("Preview voice", systemImage: "speaker.wave.2") { trip.previewVoice() }
+    @ViewBuilder
+    private func moreSettings(_ store: PreferencesStore) -> some View {
+        @Bindable var store = store
+        Section {
+            Picker("Wording", selection: $store.value.wording) {
+                ForEach(Wording.allCases) { Text($0.displayName).tag($0) }
             }
+        } header: {
+            Text("Wording")
+        } footer: {
+            Text("Mixed is for cars with kids and grown-ups: a hook for the kids, then one fact for the adults. The youngest listener still decides which stories play.")
+        }
 
-            Section {
-                Picker("Distances", selection: $store.value.units) {
-                    Text("Miles").tag(DistanceUnits.imperial)
-                    Text("Kilometers").tag(DistanceUnits.metric)
-                }
-                Toggle("Include Wikipedia places", isOn: $store.value.includeWikipedia)
-            } header: {
-                Text("Content")
-            } footer: {
-                Text("Hand-picked stories are always on. Wikipedia adds coverage everywhere, sorted by simple keyword rules, so its age filtering is less precise.")
+        Section {
+            Picker("Screen", selection: $store.value.appearance) {
+                ForEach(Appearance.allCases) { Text($0.displayName).tag($0) }
             }
+        } header: {
+            Text("Screen")
+        } footer: {
+            Text("Dark after sunset and light after sunrise, where you are.")
+        }
+
+        Section {
+            Picker("How often", selection: $store.value.frequency) {
+                ForEach(NarrationFrequency.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Picker("Stories start", selection: $store.value.timing) {
+                ForEach(StoryTiming.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("Pacing")
+        } footer: {
+            Text("Longer stories start earlier, so you hear the name before you pass. Earlier or Later shifts every story by a few seconds.")
+        }
+
+        Section("Voice") {
+            VStack(alignment: .leading) {
+                Text("Speaking speed")
+                Slider(value: $store.value.speechRate, in: 0.35...0.6)
+            }
+            Button("Preview voice", systemImage: "speaker.wave.2") { trip.previewVoice() }
+        }
+
+        Section {
+            Picker("Distances", selection: $store.value.units) {
+                Text("Miles").tag(DistanceUnits.imperial)
+                Text("Kilometers").tag(DistanceUnits.metric)
+            }
+            Toggle("Include Wikipedia places", isOn: $store.value.includeWikipedia)
+        } header: {
+            Text("Content")
+        } footer: {
+            Text("Hand-picked stories are always on. Wikipedia adds coverage everywhere, sorted by simple keyword rules, so its age filtering is less precise.")
         }
     }
 
@@ -105,14 +133,12 @@ struct OnboardingView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding()
-                PreferencesForm()
+                PreferencesForm(firstTime: true)
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Let's go") {
-                        trip.location.requestPermission()
-                        trip.preferences.hasOnboarded = true
-                    }
+                    // Location is asked for later, after a one-line explanation, when the trip starts.
+                    Button("Done") { trip.preferences.hasOnboarded = true }
                     .bold()
                 }
             }

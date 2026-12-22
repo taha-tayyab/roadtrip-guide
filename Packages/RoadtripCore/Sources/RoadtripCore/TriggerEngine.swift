@@ -54,6 +54,12 @@ public struct TriggerConfig: Sendable {
     public var passedTolerance: Double = 30
     /// At most one Wikipedia town in this window, so a string of small places doesn't crowd out landmarks.
     public var townGapSeconds: Double = 600
+    /// "What's around here?" reaches this far off the road…
+    public var onDemandReach: Double = 2000
+    /// …and this many seconds ahead.
+    public var onDemandLeadSeconds: Double = 180
+    /// "Next, in about N min" looks this far ahead.
+    public var upcomingHorizonSeconds: Double = 1800
 
     public init() {}
 }
@@ -114,6 +120,12 @@ public struct TriggerEngine: Sendable {
     /// `storySeconds` gives each story's length; without it, every story uses `config.leadTimeSeconds`.
     public func candidates(state: VehicleState, pois: [POI], preferences: UserPreferences,
                            storySeconds: ((POI) -> Double)? = nil) -> [Trigger] {
+        candidates(state: state, pois: pois, preferences: preferences, storySeconds: storySeconds, wide: false)
+    }
+
+    /// `wide` is for "What's around here?": places further off the road and further ahead count too.
+    func candidates(state: VehicleState, pois: [POI], preferences: UserPreferences,
+                    storySeconds: ((POI) -> Double)?, wide: Bool) -> [Trigger] {
         let now = state.timestamp
         let moving = hasReliableCourse(state)
 
@@ -130,12 +142,16 @@ public struct TriggerEngine: Sendable {
             let rel = relation(to: poi, from: state)
 
             if moving, let along = rel.alongTrack, let cross = rel.crossTrack {
-                guard abs(cross) <= poi.reach, along > -config.passedTolerance else { continue }
-                let lead = storySeconds.map { StoryLength.leadSeconds(storySeconds: $0(poi), timing: preferences.timing) }
+                let reach = wide ? max(poi.reach, config.onDemandReach) : poi.reach
+                guard abs(cross) <= reach, along > -config.passedTolerance else { continue }
+                let lead = wide ? config.onDemandLeadSeconds
+                    : storySeconds.map { StoryLength.leadSeconds(storySeconds: $0(poi), timing: preferences.timing) }
                     ?? config.leadTimeSeconds
                 guard along / state.speed <= lead else { continue }
             } else {
-                guard rel.distance <= min(poi.reach, config.stationaryRadius) else { continue }
+                let radius = wide ? max(poi.reach, config.onDemandReach)
+                                  : min(poi.reach, config.stationaryRadius)
+                guard rel.distance <= radius else { continue }
             }
 
             let themeMatches = Double(poi.themes.intersection(preferences.themes).count)
@@ -160,6 +176,41 @@ public struct TriggerEngine: Sendable {
         }
         record(best.poi, at: state.timestamp)
         return best
+    }
+
+    /// "What's around here?": the best place nearby right now, ignoring the wait between stories
+    /// and reaching further than usual. Records it as announced. Nil if there's nothing to tell.
+    public mutating func onDemand(state: VehicleState, pois: [POI], preferences: UserPreferences) -> Trigger? {
+        observe(state)
+        guard let best = candidates(state: state, pois: pois, preferences: preferences,
+                                    storySeconds: nil, wide: true).first else { return nil }
+        record(best.poi, at: state.timestamp)
+        return best
+    }
+
+    /// The next place the car will reach that has a story waiting, and roughly how many seconds
+    /// away it is, for "Next, in about 6 min". Nil when parked, unsure of direction, or nothing is ahead.
+    public func upcoming(state: VehicleState, pois: [POI], preferences: UserPreferences)
+        -> (poi: POI, seconds: Double)? {
+        guard hasReliableCourse(state), state.speed > 0 else { return nil }
+        var best: (poi: POI, seconds: Double)?
+        for poi in pois where preferences.allows(poi) && announced[poi.id] == nil {
+            if poi.kind == .town && poi.source == .wikipedia && poi.townFacts == nil { continue }
+            let rel = relation(to: poi, from: state)
+            guard let along = rel.alongTrack, let cross = rel.crossTrack,
+                  abs(cross) <= poi.reach, along > 0 else { continue }
+            let seconds = along / state.speed
+            guard seconds <= config.upcomingHorizonSeconds else { continue }
+            if best == nil || seconds < best!.seconds { best = (poi, seconds) }
+        }
+        return best
+    }
+
+    /// "in about 6 min", "in about a minute", or "coming up".
+    public static func upcomingPhrase(seconds: Double) -> String {
+        if seconds < 45 { return "coming up" }
+        let minutes = Int((seconds / 60).rounded())
+        return minutes <= 1 ? "in about a minute" : "in about \(minutes) min"
     }
 
     /// Remembers the latest reliable course. Call for every fix (next() does).

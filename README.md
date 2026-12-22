@@ -6,7 +6,7 @@ It uses GPS position, speed and course to work out what you're about to pass and
 
 ## Run it
 
-You need a Mac with Xcode 15 or later.
+You need a Mac with Xcode 16 or later. The app needs iOS 18.
 
 ```bash
 brew install xcodegen
@@ -20,7 +20,7 @@ xcodegen
 open RoadtripGuide.xcodeproj
 ```
 
-Set your Team under Signing & Capabilities, then run on a simulator or an iPhone.
+Set your Team under Signing & Capabilities for both targets (the app and **RoadtripGuideWidget**, its Live Activity), then run on a simulator or an iPhone.
 
 **Test a drive at your desk:** open **Trip log → Recorded drives** and replay a drive at 1×, 4× or 8×. Every real trip is recorded there as a GPX file you can replay or share, and the Lexington→Concord sample route is included. A replay uses its own memory, so it doesn't use up the real trip's stories. In the simulator you can also start a trip and pick **Debug → Simulate Location → LexingtonToConcord**. Set *How often* to **Chatty** to hear more stops.
 
@@ -56,14 +56,23 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 | Content | `RoadtripGuide/Resources/curated_pois.json` | Hand-written stories with priority, reach, kid scripts and a `visible` mark (`yes`, `no`, or `seasonal` for leaves-down months). Only visible places get "coming up on your left" wording; hidden places and all Wikipedia places are "nearby". Wikipedia provides worldwide coverage. |
 | Memory | `TripModel` | Places told stay told for the whole trip, across app restarts and the drive home, until **New trip**. The Quiet button pauses stories for 15, 30 or 60 minutes. |
 | Recorded voice | `docs/audio`, `tools/render_audio.py` | Both apps play the same natural-voice clips for hand-written stops. After editing a story, run the script: it re-records only clips whose words changed (tracked in `docs/audio/manifest.json`). |
-| App | `RoadtripGuide/` | SwiftUI (iOS 17, `@Observable`): map, current story, replay/skip, trip log, preferences and onboarding. |
+| Driving screen | `DriveView.swift`, `TripModel.screen` | One state at a time: **Ready**, **Between stories** (map, "Next: X, in about 6 min", speed), **Story** (side arrow with words, title on a highway sign at 40 pt or more, progress), **Full detail**, **Quiet**, **Weak GPS** and **Trip ended**. While moving (over 5 mph) it shows only a direction, a title and one status line, with four 76 pt controls: Replay, Skip, Quiet (30 min) and What's around here? There are no pop-ups, and the navigation bar is hidden. Changes are one 300 ms fade, none with Reduce Motion. In landscape the story is on the left, the map in the middle and the controls on the passenger edge. Larger text drops the map, never the title. Every text color is 7:1 contrast or better (`Theme.swift`). |
+| Moving or parked | `MotionTracker` | Parked means stopped for 60 s, so a red light never opens the detail. Parked shows the whole story: photo and credit, full text, Read more, Save, Open in Maps, and Wikipedia's license. **I'm a passenger: show more** opens it for one story while moving. Parked for 2 hours ends the trip. |
+| Weak GPS | `TripModel.isSignalWeak` | No fix for over 10 s while moving: one status line, and no left or right anywhere, including the lock screen. Offline only drops Wikipedia places: the status line says so. |
+| Light and dark | `SolarTimes` | Dark from sunset to sunrise where the car is, unless Preferences › Screen says Light or Dark. |
+| What's around here? | `TriggerEngine.onDemand` | Plays the best nearby story right away, ignoring the wait between stories and reaching 2 km off the road and 3 minutes ahead. |
+| Wording | `Wording`, `NarrationComposer` | Kids, Grown-ups, or **Mixed**: the kids' hook, then one grown-up fact (recorded as `<id>.m.body`). The youngest listener still decides which stories play. |
+| Lock screen and CarPlay | `RoadtripGuideWidget/`, `LiveActivityController` | A Live Activity shows the story and side, or the next place, on the lock screen and Dynamic Island. Its small layout is what Apple Watch and the CarPlay dashboard (iOS 26) show. |
+| Siri | `Intents.swift` | "Replay that in Roadtrip Guide", "Roadtrip Guide skip", "Quiet Roadtrip Guide", "Ask Roadtrip Guide what's around here". |
+| Saved places and recap | `TripModel.saved`, `TripRecap` | Save a place from the detail or the trip log; it stays across trips with Open in Maps. End trip shows stories, miles and saved places, with a Share button. |
+| App | `RoadtripGuide/` | SwiftUI (iOS 18, `@Observable`). First-time setup asks only who's in the car and which themes; location is explained in one sentence before iOS asks, and if it's refused the Ready screen says what stops working, with a Settings link. |
 
 ## Roadmap ideas
 
 - **LLM narration**: rewrite Wikipedia text for the listener's age, tie stops together into a story, and answer *"tell me more"*. Route this through a small backend so no API key ships in the app.
 - **More sources**: Wikidata (dates and "instance of" for better themes and years), the National Park Service API, and state historical-marker databases (check their licenses).
 - **Route-aware prefetch**: use the destination from Apple Maps or a route the user picks to download content in advance, so it works offline in dead zones.
-- **CarPlay**: an audio app with Now Playing controls.
+- **CarPlay app**: a full audio app with Now Playing controls (the Live Activity already shows on the dashboard).
 - **Kid mode extras**: "I spy" prompts, trivia questions with the answer a minute later, and a passport of places you've passed.
 - **Voices**: Personal Voice or premium voices, and a mute schedule.
 

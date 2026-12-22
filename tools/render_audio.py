@@ -60,6 +60,8 @@ def jobs():
             for var, text in intros(p, kid).items():
                 out[f"{p['id']}.{age}.{var}"] = text
             out[f"{p['id']}.{age}.body"] = (p.get("kidSummary") or first_sentence(p["summary"])) if kid else p["summary"]
+        # Mixed wording: the kids' introduction, then one grown-up fact.
+        out[f"{p['id']}.m.body"] = first_sentence(p["summary"])
     return out
 
 

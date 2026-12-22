@@ -13,24 +13,60 @@ public struct NarrationComposer: Sendable {
 
     public func compose(_ trigger: Trigger, at date: Date = Date()) -> Narration {
         let poi = trigger.poi
-        let kid = preferences.ageBand.usesKidText
-        let raw = rawBody(for: poi, kid: kid)
+        let wording = preferences.effectiveWording
+        let kidIntro = wording != .grownUps
+        let raw = rawBody(for: poi, wording: wording)
         let body = poi.source == .wikipedia ? tidier.tidy(raw) : raw
         let visible = poi.isVisible(on: date)
-        let text = "\(introduction(for: trigger, kid: kid, visible: visible)) \(body)"
+        let text = "\(introduction(for: trigger, kid: kidIntro, visible: visible)) \(body)"
         var clips: [String]?
         if poi.source == .curated, let variant = Self.clipVariant(for: trigger, visible: visible) {
-            let age = kid ? "k" : "a"
-            clips = ["\(poi.id).\(age).\(variant)", "\(poi.id).\(age).body"]
+            clips = ["\(poi.id).\(kidIntro ? "k" : "a").\(variant)", "\(poi.id).\(Self.bodyClipCode(wording)).body"]
         }
-        return Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.url, clips: clips)
+        var n = Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.articleURL, clips: clips)
+        n.displayTitle = poi.displayTitle
+        n.side = trigger.relation.side
+        n.coordinate = poi.coordinate
+        n.source = poi.source
+        n.isCrossing = poi.kind == .town || poi.kind == .crossing
+        n.fullText = fullText(for: poi)
+        return n
+    }
+
+    /// "k", "a" or "m": which recorded story matches the wording.
+    static func bodyClipCode(_ wording: Wording) -> String {
+        switch wording {
+        case .kids: "k"
+        case .mixed: "m"
+        case .grownUps, .automatic: "a"
+        }
     }
 
     /// The story itself, before state names are tidied.
     func rawBody(for poi: POI, kid: Bool) -> String {
-        if let facts = poi.townFacts { return kid ? facts.kid : facts.adult }
-        if poi.source == .wikipedia { return kid ? ContentClassifier.firstSentence(of: poi.summary) : poi.summary }
-        return kid ? (poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)) : poi.summary
+        rawBody(for: poi, wording: kid ? .kids : .grownUps)
+    }
+
+    /// Mixed is the kids' hook (in the introduction) followed by one grown-up fact.
+    func rawBody(for poi: POI, wording: Wording) -> String {
+        switch wording {
+        case .mixed:
+            if let facts = poi.townFacts { return ContentClassifier.firstSentence(of: facts.adult) }
+            return ContentClassifier.firstSentence(of: poi.summary)
+        case .kids:
+            if let facts = poi.townFacts { return facts.kid }
+            if poi.source == .wikipedia { return ContentClassifier.firstSentence(of: poi.summary) }
+            return poi.kidSummary ?? ContentClassifier.firstSentence(of: poi.summary)
+        case .grownUps, .automatic:
+            if let facts = poi.townFacts { return facts.adult }
+            return poi.summary
+        }
+    }
+
+    /// The whole story to read when parked: the grown-up text, tidied.
+    public func fullText(for poi: POI) -> String {
+        let raw = rawBody(for: poi, wording: .grownUps)
+        return poi.source == .wikipedia ? tidier.tidy(raw, rememberStates: false) : raw
     }
 
     /// Which recorded introduction matches the spoken one (see tools/render_audio.py).

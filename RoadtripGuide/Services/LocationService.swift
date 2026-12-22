@@ -9,6 +9,9 @@ import RoadtripCore
 final class LocationService: NSObject, CLLocationManagerDelegate {
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     private(set) var lastState: VehicleState?
+    /// When the last usable fix arrived, by the phone's clock (replays keep this fresh too).
+    /// More than 10 seconds old while moving means weak GPS.
+    @ObservationIgnored private(set) var lastFixAt: Date?
     /// True while a recorded drive is being played back instead of real GPS.
     private(set) var isReplaying = false
 
@@ -55,6 +58,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         manager.stopUpdatingHeading()
         manager.allowsBackgroundLocationUpdates = false
         previous = nil
+        lastFixAt = nil
     }
 
     /// Feeds a recorded drive through the same path as live GPS, `speedFactor` times faster than it
@@ -72,10 +76,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
                     if wait > 0 { try? await Task.sleep(for: .seconds(min(wait, 10))) }
                 }
                 while pauseWhile(), !Task.isCancelled {
+                    self?.lastFixAt = Date()
                     try? await Task.sleep(for: .milliseconds(250))
                 }
                 guard !Task.isCancelled, let self else { return }
                 previous = state.timestamp
+                self.lastFixAt = Date()
                 self.lastState = state
                 self.onUpdate?(state)
             }
@@ -135,6 +141,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             courseAccuracy: location.courseAccuracy >= 0 ? location.courseAccuracy : nil
         )
         lastState = state
+        lastFixAt = Date()
         onUpdate?(state)
     }
 }

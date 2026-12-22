@@ -55,11 +55,11 @@ extension NarrationComposer {
     /// How long this place's story will take, without changing any trip state.
     /// Uses the recorded clip's real length when there is one.
     public func estimatedSeconds(for poi: POI, timings: [String: ClipTiming] = [:]) -> Double {
-        let kid = preferences.ageBand.usesKidText
-        if poi.source == .curated, let body = timings["\(poi.id).\(kid ? "k" : "a").body"] {
+        let wording = preferences.effectiveWording
+        if poi.source == .curated, let body = timings["\(poi.id).\(Self.bodyClipCode(wording)).body"] {
             return StoryLength.recordedIntroSeconds + body.d
         }
         let intro = "Coming up on your right, in about half a mile: \(poi.name)."
-        return StoryLength.spokenSeconds(intro + " " + rawBody(for: poi, kid: kid), rate: preferences.speechRate)
+        return StoryLength.spokenSeconds(intro + " " + rawBody(for: poi, wording: wording), rate: preferences.speechRate)
     }
 }

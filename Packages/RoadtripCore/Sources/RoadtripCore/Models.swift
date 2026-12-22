@@ -109,6 +109,41 @@ public enum NarrationFrequency: String, Codable, CaseIterable, Identifiable, Sen
     }
 }
 
+/// How stories are worded. The youngest listener still decides which stories are allowed.
+public enum Wording: String, Codable, CaseIterable, Identifiable, Sendable {
+    /// Kids' wording for kid age bands, grown-ups' otherwise.
+    case automatic
+    case kids, grownUps
+    /// For mixed-age cars: the kids' hook ("Look out the right window!"), then one grown-up fact.
+    case mixed
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .automatic: "Match youngest"
+        case .kids: "Kids"
+        case .grownUps: "Grown-ups"
+        case .mixed: "Mixed"
+        }
+    }
+}
+
+/// Light or dark screen. Automatic follows sunrise and sunset where the car is.
+public enum Appearance: String, Codable, CaseIterable, Identifiable, Sendable {
+    case automatic, light, dark
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .automatic: "Sunrise & sunset"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+}
+
 /// When a story starts, relative to its length (see `StoryLength.leadSeconds`).
 public enum StoryTiming: String, Codable, CaseIterable, Identifiable, Sendable {
     case earlier, normal, later
@@ -228,11 +263,16 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
     public var visibility: Visibility?
     /// Wikipedia only: the article's category is on the list approved for little kids (4–7).
     public var kidApproved: Bool?
+    /// What the big title shows, when `name` is long ("Statue of Liberty", not the monument's full name).
+    public var shortName: String?
+    /// Wikipedia article title, for the photo and "Read more" of a hand-written stop.
+    public var wikipediaTitle: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, coordinate, kind, themes, minAge, year, summary, kidSummary, reachMeters,
-             priority, source, url, pageID, townFacts, kidApproved
+             priority, source, url, pageID, townFacts, kidApproved, shortName
         case visibility = "visible"
+        case wikipediaTitle = "wikipedia"
     }
 
     public init(id: String, name: String, coordinate: Coordinate, kind: POIKind, themes: Set<Theme>,
@@ -261,6 +301,23 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
 
     public var reach: Double { reachMeters ?? kind.defaultReach }
 
+    /// The title on screen: the short name, without a leading "the", capitalized.
+    public var displayTitle: String {
+        var t = shortName ?? name
+        if t.hasPrefix("the ") { t = String(t.dropFirst(4)) }
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
+
+    /// The article to show and credit: Wikipedia places link to themselves; hand-written stops
+    /// to their `wikipediaTitle`.
+    public var articleURL: URL? {
+        if let url { return url }
+        guard let title = wikipediaTitle else { return nil }
+        let path = title.replacingOccurrences(of: " ", with: "_")
+            .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title
+        return URL(string: "https://en.wikipedia.org/wiki/\(path)")
+    }
+
     /// Only say "look" or "you'll see" for places marked visible from the road.
     /// Unmarked places (all of Wikipedia) count as hidden: we only know they're nearby.
     public func isVisible(on date: Date) -> Bool {
@@ -278,8 +335,15 @@ public struct UserPreferences: Codable, Equatable, Sendable {
     public var timing: StoryTiming = .normal
     /// AVSpeechUtterance rate (0...1, default speech is 0.5).
     public var speechRate: Float = 0.5
+    public var wording: Wording = .automatic
+    public var appearance: Appearance = .automatic
 
     public init() {}
+
+    /// Kids' wording, grown-ups', or mixed, after resolving `.automatic`.
+    public var effectiveWording: Wording {
+        wording == .automatic ? (ageBand.usesKidText ? .kids : .grownUps) : wording
+    }
 
     /// Settings saved by an older version keep working: anything missing takes its default.
     public init(from decoder: Decoder) throws {
@@ -292,6 +356,8 @@ public struct UserPreferences: Codable, Equatable, Sendable {
         includeWikipedia = (try? c.decodeIfPresent(Bool.self, forKey: .includeWikipedia)) ?? d.includeWikipedia
         timing = (try? c.decodeIfPresent(StoryTiming.self, forKey: .timing)) ?? d.timing
         speechRate = (try? c.decodeIfPresent(Float.self, forKey: .speechRate)) ?? d.speechRate
+        wording = (try? c.decodeIfPresent(Wording.self, forKey: .wording)) ?? d.wording
+        appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? d.appearance
     }
 
     public func allows(_ poi: POI) -> Bool {
@@ -313,4 +379,14 @@ public struct Narration: Identifiable, Codable, Equatable, Sendable {
     public var sourceURL: URL?
     /// Recorded audio to play instead of the phone's voice: file names (no extension) in the app's audio folder.
     public var clips: [String]? = nil
+    /// The big title on screen.
+    public var displayTitle: String? = nil
+    /// Which side it was on when the story started.
+    public var side: Side? = nil
+    public var coordinate: Coordinate? = nil
+    public var source: POISource? = nil
+    /// "Coming up" for crossings and towns, rather than a side.
+    public var isCrossing: Bool? = nil
+    /// The whole story, for reading when parked.
+    public var fullText: String? = nil
 }

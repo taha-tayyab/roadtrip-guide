@@ -3,7 +3,7 @@ name: RoadtripGuide
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "18.0"
   createIntermediateGroups: true
 
 packages:
@@ -27,6 +27,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: RoadtripCore
+      - target: RoadtripGuideWidget
     info:
       path: RoadtripGuide/Info.plist
       properties:
@@ -41,9 +42,31 @@ targets:
         UIBackgroundModes:
           - location
           - audio
+        # Lock screen, Dynamic Island and CarPlay dashboard while a trip runs.
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.roadtripguide
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: ""
+
+  # The Live Activity (lock screen, Dynamic Island, Apple Watch and CarPlay dashboard).
+  RoadtripGuideWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: RoadtripGuideWidget
+      - path: RoadtripGuide/Shared
+    info:
+      path: RoadtripGuideWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Roadtrip Guide
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.roadtripguide.widget
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         DEVELOPMENT_TEAM: ""
