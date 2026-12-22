@@ -499,6 +499,7 @@ final class TripModel {
             if step < 2000 { meters += step }   // ignore jumps (a replay starting, a bad fix)
         }
         previousState = state
+        engine.config.wikipediaReachCap = repository.isDense ? 300 : nil
         engine.observe(state)
         updateUpcoming(state, prefs)
         prepareAhead(state, prefs)

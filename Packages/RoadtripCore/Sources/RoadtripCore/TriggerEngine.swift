@@ -58,8 +58,20 @@ public struct TriggerConfig: Sendable {
     public var onDemandReach: Double = 2000
     /// …and this many seconds ahead.
     public var onDemandLeadSeconds: Double = 180
-    /// "Next, in about N min" looks this far ahead.
-    public var upcomingHorizonSeconds: Double = 1800
+    /// "Next, in about N min", and preparing audio, look this far ahead. Five minutes is plenty to
+    /// make a story's audio, and a straight-line guess further out than that is usually wrong.
+    public var upcomingHorizonSeconds: Double = 300
+    /// The curve the car is on is measured over this many seconds of GPS course.
+    public var curveWindowSeconds: Double = 6
+    /// Curves tighter than this (meters) are turns at a junction, not the road bending: they're
+    /// ignored rather than extrapolated. Gentler than `maxCurveRadius` counts as straight.
+    public var minCurveRadius: Double = 150
+    public var maxCurveRadius: Double = 5000
+    /// The curve is followed for at most this much turning (degrees); past it, a straight line.
+    public var maxCurveTurn: Double = 90
+    /// In dense areas (a city), Wikipedia places count only this close to the road, so a story
+    /// is about something you can see rather than something three blocks over. Nil: no cap.
+    public var wikipediaReachCap: Double?
 
     public init() {}
 }
@@ -84,6 +96,8 @@ public struct TriggerEngine: Sendable {
     public private(set) var lastTownAt: Date?
     /// The last course we trusted, kept while the car is slow so sides stay right at a light.
     public private(set) var lastGoodCourse: (course: Double, at: Date)?
+    /// Recent reliable courses, for measuring the curve the car is on.
+    public private(set) var recentCourses: [(course: Double, at: Date)] = []
 
     public init(config: TriggerConfig = TriggerConfig()) {
         self.config = config
@@ -105,15 +119,69 @@ public struct TriggerEngine: Sendable {
         return nil
     }
 
+    /// How sharply the car is turning, as 1/radius in meters (positive = bending right), or nil
+    /// on a straight, at a junction turn, when slow, or when the course is unsure.
+    public func curvature(for state: VehicleState) -> Double? {
+        guard hasReliableCourse(state), recentCourses.count >= 3,
+              let first = recentCourses.first, let last = recentCourses.last else { return nil }
+        let seconds = last.at.timeIntervalSince(first.at)
+        guard seconds >= config.curveWindowSeconds / 2 else { return nil }
+        // A curve bends one way throughout; a wobble back and forth is GPS noise.
+        var turn = 0.0
+        for (a, b) in zip(recentCourses, recentCourses.dropFirst()) {
+            let step = Geo.normalize180(b.course - a.course)
+            if turn != 0, step * turn < 0, abs(step) > 2 { return nil }
+            turn += step
+        }
+        let radiansPerSecond = turn * .pi / 180 / seconds
+        guard radiansPerSecond != 0 else { return nil }
+        let k = radiansPerSecond / state.speed
+        let radius = 1 / abs(k)
+        guard radius >= config.minCurveRadius, radius <= config.maxCurveRadius else { return nil }
+        return k
+    }
+
+    /// How far a place reaches from the road, after the city cap.
+    func reach(of poi: POI) -> Double {
+        if poi.source == .wikipedia, let cap = config.wikipediaReachCap { return min(poi.reach, cap) }
+        return poi.reach
+    }
+
     /// Where a place is, with "ahead" for places nearly straight ahead on the line of travel.
+    /// On a curve, "ahead" and the side are measured along the curve, not a straight line.
     public func relation(to poi: POI, from state: VehicleState) -> Relation {
         var rel = Geo.relation(from: state.coordinate, to: poi.coordinate, direction: direction(for: state))
+        if let k = curvature(for: state), let x = rel.alongTrack, let y = rel.crossTrack,
+           let curved = Self.alongCurve(x: x, y: y, curvature: k, maxTurn: config.maxCurveTurn) {
+            rel = Relation(distance: rel.distance, relativeBearing: rel.relativeBearing,
+                           alongTrack: curved.along, crossTrack: curved.cross,
+                           side: Self.side(along: curved.along, cross: curved.cross))
+        }
         if (rel.side == .left || rel.side == .right), let bearing = rel.relativeBearing, let cross = rel.crossTrack,
            abs(bearing) <= config.aheadAngle, abs(cross) <= config.aheadMaxOffset {
             rel = Relation(distance: rel.distance, relativeBearing: bearing, alongTrack: rel.alongTrack,
                            crossTrack: cross, side: .ahead)
         }
         return rel
+    }
+
+    /// A place's position measured along a circular path: meters along it, and meters right (+)
+    /// or left (-) of it. `x`, `y` are straight-line ahead and right. Nil past `maxTurn` degrees.
+    static func alongCurve(x: Double, y: Double, curvature k: Double, maxTurn: Double)
+        -> (along: Double, cross: Double)? {
+        let r = 1 / k                       // the curve's center is at (0, r): right when r > 0
+        let dx = x, dy = y - r
+        let angle = atan2(r * dx, -r * dy)  // turn from the car to the place, about the center
+        guard abs(angle) <= maxTurn * .pi / 180 else { return nil }
+        let along = angle * r
+        let cross = (abs(r) - (dx * dx + dy * dy).squareRoot()) * (r > 0 ? 1 : -1)
+        return (along, cross)
+    }
+
+    static func side(along: Double, cross: Double, roadHalfWidth: Double = 40) -> Side {
+        if along < -roadHalfWidth && abs(cross) < abs(along) { return .behind }
+        if abs(cross) <= roadHalfWidth { return along >= 0 ? .ahead : .behind }
+        return cross > 0 ? .right : .left
     }
 
     /// Every POI that could be mentioned now, best first. Ignores the gap between narrations.
@@ -145,15 +213,15 @@ public struct TriggerEngine: Sendable {
             let rel = relation(to: poi, from: state)
 
             if moving, let along = rel.alongTrack, let cross = rel.crossTrack {
-                let reach = wide ? max(poi.reach, config.onDemandReach) : poi.reach
+                let reach = wide ? max(reach(of: poi), config.onDemandReach) : reach(of: poi)
                 guard abs(cross) <= reach, along > -config.passedTolerance else { continue }
                 let lead = wide ? config.onDemandLeadSeconds
                     : storySeconds.map { StoryLength.leadSeconds(storySeconds: $0(poi), timing: preferences.timing) }
                     ?? config.leadTimeSeconds
                 guard along / state.speed <= lead else { continue }
             } else {
-                let radius = wide ? max(poi.reach, config.onDemandReach)
-                                  : min(poi.reach, config.stationaryRadius)
+                let radius = wide ? max(reach(of: poi), config.onDemandReach)
+                                  : min(reach(of: poi), config.stationaryRadius)
                 guard rel.distance <= radius else { continue }
             }
 
@@ -211,7 +279,7 @@ public struct TriggerEngine: Sendable {
             if poi.kind == .town && poi.source == .wikipedia && poi.townFacts == nil { continue }
             let rel = relation(to: poi, from: state)
             guard let along = rel.alongTrack, let cross = rel.crossTrack,
-                  abs(cross) <= poi.reach, along > 0 else { continue }
+                  abs(cross) <= reach(of: poi), along > 0 else { continue }
             let seconds = along / state.speed
             guard seconds <= config.upcomingHorizonSeconds else { continue }
             found.append((poi, seconds))
@@ -233,7 +301,13 @@ public struct TriggerEngine: Sendable {
 
     /// Remembers the latest reliable course. Call for every fix (next() does).
     public mutating func observe(_ state: VehicleState) {
-        if hasReliableCourse(state) { lastGoodCourse = (state.course, state.timestamp) }
+        if hasReliableCourse(state) {
+            lastGoodCourse = (state.course, state.timestamp)
+            recentCourses.append((state.course, state.timestamp))
+            recentCourses.removeAll { state.timestamp.timeIntervalSince($0.at) > config.curveWindowSeconds }
+        } else {
+            recentCourses.removeAll()
+        }
     }
 
     /// Is this place still worth telling about right now? Nil if the car has passed it or turned
@@ -241,8 +315,8 @@ public struct TriggerEngine: Sendable {
     public func recheck(_ poi: POI, state: VehicleState) -> Relation? {
         let rel = relation(to: poi, from: state)
         if hasReliableCourse(state), let along = rel.alongTrack, let cross = rel.crossTrack {
-            guard abs(cross) <= poi.reach, along > -config.passedTolerance else { return nil }
-        } else if rel.distance > poi.reach {
+            guard abs(cross) <= reach(of: poi), along > -config.passedTolerance else { return nil }
+        } else if rel.distance > reach(of: poi) {
             return nil
         }
         return rel

@@ -74,6 +74,14 @@ public enum WikipediaGeoSearch {
         return (response.query?.pages ?? []).compactMap(poi(from:))
     }
 
+    /// Where every returned article is, kept or not: how much ground the lookup covered.
+    public static func coordinates(from data: Data) throws -> [Coordinate] {
+        let response = try JSONDecoder().decode(Response.self, from: data)
+        return (response.query?.pages ?? []).compactMap { page in
+            page.coordinates?.first.map { Coordinate(latitude: $0.lat, longitude: $0.lon) }
+        }
+    }
+
     static func poi(from page: Response.Page) -> POI? {
         guard let coord = page.coordinates?.first,
               let extract = page.extract?.trimmingCharacters(in: .whitespacesAndNewlines),

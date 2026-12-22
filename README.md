@@ -71,6 +71,9 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 | Moving or parked | `MotionTracker` | Parked means stopped for 60 s, so a red light never opens the detail. Parked shows the whole story: photo and credit, full text, Read more, Save, Open in Maps, and Wikipedia's license. **I'm a passenger: show more** opens it for one story while moving. Parked for 2 hours ends the trip. |
 | Weak GPS | `TripModel.isSignalWeak` | No fix for over 10 s while moving: one status line, and no left or right anywhere, including the lock screen. Offline only drops Wikipedia places: the status line says so. |
 | Light and dark | system | Follows the phone's own setting (Settings › Display & Brightness, including Automatic). |
+| Curves | `TriggerEngine.curvature`, `alongCurve` | The last 6 seconds of GPS course give the curve the car is on. On a bend (radius 150 m–5 km), "how far ahead" and left or right are measured along that curve for up to a quarter turn, instead of a straight line. Junction turns, wobble and slow driving count as straight. |
+| Up next | `TriggerEngine.upcomingList` | Looks 5 minutes ahead, for the card and for preparing audio. Further out, a straight-line guess is usually wrong. |
+| Cities | `LookupPlanner`, `TriggerConfig.wikipediaReachCap` | Wikipedia returns at most the 20 nearest articles. Each lookup records how much ground they really covered (10 km out in the country, a few blocks downtown), and the next lookup comes when the car's look-ahead point, 2 minutes ahead, has used up 60% of it, but never within 10 s of the last. In dense areas, Wikipedia places count only within 300 m of the road. |
 | What's around here? | `TriggerEngine.onDemand` | Plays the best nearby story right away, ignoring the wait between stories and reaching 2 km off the road and 3 minutes ahead. |
 | Wording | `Wording`, `NarrationComposer` | Kids, Grown-ups, or **Mixed**: the kids' hook, then one grown-up fact (recorded as `<id>.m.body`). The youngest listener still decides which stories play. |
 | Lock screen and CarPlay | `RoadtripGuideWidget/`, `LiveActivityController` | A Live Activity shows the story and side, or the next place, on the lock screen and Dynamic Island. Its small layout is what Apple Watch and the CarPlay dashboard (iOS 26) show. |
@@ -110,9 +113,9 @@ To build an address into the app instead of typing it, set `RoadtripVoiceServer`
 
 ## Roadmap ideas
 
+- **Tell me more** (parking lot): a button, and a Siri phrase, for more interesting facts about the place just told, from the rest of its Wikipedia article or the stop's extra notes.
 - **LLM narration**: rewrite Wikipedia text for the listener's age, tie stops together into a story, and answer *"tell me more"*. Route this through a small backend so no API key ships in the app.
 - **More sources**: Wikidata (dates and "instance of" for better themes and years), the National Park Service API, and state historical-marker databases (check their licenses).
-- **Route-aware prefetch**: use the destination from Apple Maps or a route the user picks to download content in advance, so it works offline in dead zones.
 - **CarPlay app**: a full audio app with Now Playing controls (the Live Activity already shows on the dashboard).
 - **Kid mode extras**: "I spy" prompts, trivia questions with the answer a minute later, and a passport of places you've passed.
 - **Voices**: Personal Voice or premium voices, and a mute schedule.

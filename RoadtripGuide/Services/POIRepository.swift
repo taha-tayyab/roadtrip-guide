@@ -16,17 +16,16 @@ final class POIRepository {
     /// When the last Wikipedia lookup succeeded, and how many places it found worth keeping.
     private(set) var lastLookupAt: Date?
     private(set) var lastLookupCount = 0
+    /// True in a dense area (a city): Wikipedia places then count only close to the road.
+    var isDense: Bool { planner.isDense }
 
     @ObservationIgnored private var byID: [String: POI] = [:]
-    @ObservationIgnored private var lastFetchCenter: Coordinate?
+    /// When and where to search next: often in a city, every few km in the country.
+    @ObservationIgnored private var planner = LookupPlanner()
     @ObservationIgnored private var isFetching = false
     /// Wikipedia towns we checked and found nothing worth saying about.
     @ObservationIgnored private var quietTowns: Set<String> = []
 
-    /// Look this far ahead of the car when choosing where to search.
-    private let lookahead = 4_000.0
-    /// Search again after the search point has moved this far.
-    private let refetchDistance = 3_000.0
     /// Keep at most this many Wikipedia places; past it, the farthest go first.
     private let maxKept = 5_000
 
@@ -49,17 +48,14 @@ final class POIRepository {
         byID = byID.filter { $0.value.source == .curated }
         pois = Array(byID.values)
         quietTowns = []
-        lastFetchCenter = nil
+        planner.reset()
         try? FileManager.default.removeItem(at: Self.tripFile)
     }
 
     func refreshIfNeeded(state: VehicleState, preferences: UserPreferences) async {
         guard preferences.includeWikipedia, !isFetching else { return }
 
-        let direction = state.travelDirection(minMovingSpeed: 2.5)
-        let center = direction.map { Geo.destination(from: state.coordinate, bearing: $0, distance: lookahead) }
-            ?? state.coordinate
-        if let last = lastFetchCenter, Geo.distance(last, center) < refetchDistance { return }
+        guard let center = planner.nextCenter(for: state) else { return }
 
         isFetching = true
         defer { isFetching = false }
@@ -69,7 +65,8 @@ final class POIRepository {
             request.setValue("RoadtripGuide/0.1 (iOS)", forHTTPHeaderField: "User-Agent")
             let (data, _) = try await URLSession.shared.data(for: request)
             let found = try WikipediaGeoSearch.pois(from: data)
-            lastFetchCenter = center
+            planner.covered(center: center, found: (try? WikipediaGeoSearch.coordinates(from: data)) ?? [],
+                            at: state.timestamp)
             lastError = nil
             lastLookupAt = Date()
             lastLookupCount = found.count
@@ -83,6 +80,7 @@ final class POIRepository {
                 }
             }
         } catch {
+            planner.failed(at: state.timestamp)
             lastError = error.localizedDescription
             print("Wikipedia lookup failed: \(error.localizedDescription)")
         }
