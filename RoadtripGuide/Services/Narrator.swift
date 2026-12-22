@@ -207,9 +207,9 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
             player?.pause()
             if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
             let current = generation
-            Task {
+            Task { [weak self] in
                 try? await Task.sleep(for: Self.maxInterruption)
-                guard current == self.generation, self.isInterrupted else { return }
+                guard let self, current == self.generation, self.isInterrupted else { return }
                 self.stop()   // a long call: the place is long gone
             }
         } else {
@@ -217,9 +217,9 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
             guard shouldResume?() ?? true else { stop(); return }
             let current = generation
             // Let the prompt's own audio finish releasing before we come back.
-            Task {
+            Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(600))
-                guard current == self.generation, self.isInterrupted else { return }
+                guard let self, current == self.generation, self.isInterrupted else { return }
                 self.isInterrupted = false
                 self.activateSession { [weak self] in self?.resumeFromSentence() }
             }
