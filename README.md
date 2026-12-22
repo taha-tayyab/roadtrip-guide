@@ -20,7 +20,13 @@ xcodegen
 open RoadtripGuide.xcodeproj
 ```
 
-Set your Team under Signing & Capabilities for both targets (the app and **RoadtripGuideWidget**, its Live Activity), then run on a simulator or an iPhone.
+To run on an iPhone, sign in to Xcode with your Apple ID (Settings › Accounts), then:
+
+```bash
+tools/setup_signing.sh
+```
+
+It finds your Team ID, asks for an app ID prefix (such as `com.yourname`), saves both in `Config/Local.xcconfig` (not in git) and runs `xcodegen`. Re-running `xcodegen` later keeps them. The simulator needs none of this.
 
 **Test a drive at your desk:** open **Trip log → Recorded drives** and replay a drive at 1×, 4× or 8×. Every real trip is recorded there as a GPX file you can replay or share, and the Lexington→Concord sample route is included. A replay uses its own memory, so it doesn't use up the real trip's stories. In the simulator you can also start a trip and pick **Debug → Simulate Location → LexingtonToConcord**. Set *How often* to **Chatty** to hear more stops.
 

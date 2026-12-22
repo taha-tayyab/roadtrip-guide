@@ -1,0 +1,6 @@
+// Signing for both targets. Your own values go in Config/Local.xcconfig (not in git), which
+// tools/setup_signing.sh writes. Re-running xcodegen keeps them.
+BUNDLE_ID_PREFIX = com.example
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"

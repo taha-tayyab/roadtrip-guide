@@ -1,7 +1,6 @@
 # XcodeGen spec. On a Mac: `brew install xcodegen && xcodegen` to produce RoadtripGuide.xcodeproj.
 name: RoadtripGuide
 options:
-  bundleIdPrefix: com.example
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
@@ -52,10 +51,13 @@ targets:
         NSLocalNetworkUsageDescription: Roadtrip Guide can use a voice server on your Wi-Fi, such as one running on your Mac, to read Wikipedia stories in its natural voice.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.roadtripguide
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).roadtripguide
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
-        DEVELOPMENT_TEAM: ""
+    # Team and app ID: Config/Signing.xcconfig, with your values in Config/Local.xcconfig.
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
 
   # The Live Activity (lock screen, Dynamic Island, Apple Watch and CarPlay dashboard).
   RoadtripGuideWidget:
@@ -72,7 +74,9 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.roadtripguide.widget
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).roadtripguide.widget
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
-        DEVELOPMENT_TEAM: ""
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
