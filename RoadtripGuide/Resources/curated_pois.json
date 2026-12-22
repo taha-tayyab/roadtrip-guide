@@ -537,7 +537,18 @@
     "priority": 4,
     "source": "curated",
     "visible": "yes",
-    "wikipedia": "Delaware"
+    "wikipedia": "Delaware",
+    "directions": [
+      {
+        "label": "southbound",
+        "heading": 235,
+        "spread": 70,
+        "name": "Maryland",
+        "summary": "Maryland was named for Queen Henrietta Maria, the wife of England's King Charles the First. The border we're crossing was surveyed in the 1760s by Charles Mason and Jeremiah Dixon, the same pair behind the famous Mason-Dixon Line.",
+        "kidSummary": "This state was named after a queen: Queen Henrietta Maria of England.",
+        "wikipedia": "Maryland"
+      }
+    ]
   },
   {
     "id": "pennsylvania-line",
@@ -558,7 +569,18 @@
     "priority": 4,
     "source": "curated",
     "visible": "yes",
-    "wikipedia": "Pennsylvania"
+    "wikipedia": "Pennsylvania",
+    "directions": [
+      {
+        "label": "southbound",
+        "heading": 220,
+        "spread": 70,
+        "name": "Delaware",
+        "summary": "Delaware calls itself the First State: on December 7, 1787, it was the first to approve the US Constitution. Fun map fact: the border we're crossing is part of a circle drawn twelve miles around the old courthouse in New Castle. It's one of the only round state borders in the country.",
+        "kidSummary": "It was the very first state in the United States, way back in 1787. And the border here is part of a giant circle drawn on the map long ago.",
+        "wikipedia": "Delaware"
+      }
+    ]
   },
   {
     "id": "delaware-memorial-bridge",
@@ -1050,7 +1072,18 @@
     "priority": 4,
     "source": "curated",
     "visible": "yes",
-    "wikipedia": "Connecticut"
+    "wikipedia": "Connecticut",
+    "directions": [
+      {
+        "label": "southbound",
+        "heading": 245,
+        "spread": 70,
+        "name": "New York",
+        "summary": "New York was named for the Duke of York, the future King James the Second, after the English took the colony from the Dutch in 1664. Before that it was New Netherland, and New York City was called New Amsterdam.",
+        "kidSummary": "Long ago, New York was called New Netherland, and New York City was called New Amsterdam!",
+        "wikipedia": "New York (state)"
+      }
+    ]
   },
   {
     "id": "maritime-aquarium",

@@ -195,7 +195,7 @@ final class DrivingScreenTests: XCTestCase {
     func testScreenTextKeepsEveryState() {
         let tidier = GeoTidier()
         _ = tidier.tidy("Paterson, New Jersey")
-        XCTAssertEqual(tidier.tidy("Clifton, New Jersey", rememberStates: false), "Clifton, New Jersey",
+        XCTAssertEqual(tidier.tidy("Clifton, New Jersey", rememberStates: false, dropSpoken: false), "Clifton, New Jersey",
                        "on screen, the state stays")
         XCTAssertEqual(tidier.tidy("Newark, New Jersey"), "Newark", "spoken: said once per trip")
     }

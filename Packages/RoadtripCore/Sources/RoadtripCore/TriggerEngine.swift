@@ -129,8 +129,11 @@ public struct TriggerEngine: Sendable {
         let now = state.timestamp
         let moving = hasReliableCourse(state)
 
+        let course = direction(for: state)
         var result: [Trigger] = []
-        for poi in pois where preferences.allows(poi) {
+        for base in pois {
+            let poi = base.resolved(forCourse: course)
+            guard preferences.allows(poi) else { continue }
             if let last = announced[poi.id], now.timeIntervalSince(last) < config.repeatAfterSeconds {
                 continue
             }
@@ -192,18 +195,33 @@ public struct TriggerEngine: Sendable {
     /// away it is, for "Next, in about 6 min". Nil when parked, unsure of direction, or nothing is ahead.
     public func upcoming(state: VehicleState, pois: [POI], preferences: UserPreferences)
         -> (poi: POI, seconds: Double)? {
-        guard hasReliableCourse(state), state.speed > 0 else { return nil }
-        var best: (poi: POI, seconds: Double)?
-        for poi in pois where preferences.allows(poi) && announced[poi.id] == nil {
+        upcomingList(state: state, pois: pois, preferences: preferences, limit: 1).first
+    }
+
+    /// The next few places with stories waiting, soonest first, as told in this direction.
+    /// Used to prepare their audio a few minutes before it's needed.
+    public func upcomingList(state: VehicleState, pois: [POI], preferences: UserPreferences,
+                             limit: Int = 3) -> [(poi: POI, seconds: Double)] {
+        guard hasReliableCourse(state), state.speed > 0 else { return [] }
+        let course = direction(for: state)
+        var found: [(poi: POI, seconds: Double)] = []
+        for base in pois {
+            let poi = base.resolved(forCourse: course)
+            guard preferences.allows(poi), announced[poi.id] == nil else { continue }
             if poi.kind == .town && poi.source == .wikipedia && poi.townFacts == nil { continue }
             let rel = relation(to: poi, from: state)
             guard let along = rel.alongTrack, let cross = rel.crossTrack,
                   abs(cross) <= poi.reach, along > 0 else { continue }
             let seconds = along / state.speed
             guard seconds <= config.upcomingHorizonSeconds else { continue }
-            if best == nil || seconds < best!.seconds { best = (poi, seconds) }
+            found.append((poi, seconds))
         }
-        return best
+        return Array(found.sorted { $0.seconds < $1.seconds }.prefix(limit))
+    }
+
+    /// How a place would be introduced from here, for preparing its audio before it triggers.
+    public func previewTrigger(for poi: POI, state: VehicleState) -> Trigger {
+        Trigger(poi: poi, relation: relation(to: poi, from: state), score: 0)
     }
 
     /// "in about 6 min", "in about a minute", or "coming up".

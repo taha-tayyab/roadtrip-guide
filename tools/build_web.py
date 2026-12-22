@@ -10,4 +10,7 @@ for p in pois:
     p["audio"] = all(os.path.exists(f"{audio}/{p['id']}.{age}.body.mp3") for age in "ak")
 os.makedirs(os.path.join(root, "docs/data"), exist_ok=True)
 json.dump(pois, open(os.path.join(root, "docs/data/curated_pois.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+# The web app's phone-voice fallback uses the same pronunciation list.
+names = json.load(open(os.path.join(root, "RoadtripGuide/Resources/pronunciations.json")))
+json.dump(names, open(os.path.join(root, "docs/data/pronunciations.json"), "w"), ensure_ascii=False, separators=(",", ":"))
 print(f"{len(pois)} stories, {sum(p['audio'] for p in pois)} with recorded audio")

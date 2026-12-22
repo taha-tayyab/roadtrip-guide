@@ -44,6 +44,11 @@ targets:
           - audio
         # Lock screen, Dynamic Island and CarPlay dashboard while a trip runs.
         NSSupportsLiveActivities: true
+        # Voice server address baked into the build (Preferences can change it). Empty: phone voice only.
+        RoadtripVoiceServer: ""
+        # Lets a voice server on the same Wi-Fi (http://192.168.x.x:8080) be used for testing.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.roadtripguide

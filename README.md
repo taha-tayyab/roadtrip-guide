@@ -56,6 +56,11 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 | Content | `RoadtripGuide/Resources/curated_pois.json` | Hand-written stories with priority, reach, kid scripts and a `visible` mark (`yes`, `no`, or `seasonal` for leaves-down months). Only visible places get "coming up on your left" wording; hidden places and all Wikipedia places are "nearby". Wikipedia provides worldwide coverage. |
 | Memory | `TripModel` | Places told stay told for the whole trip, across app restarts and the drive home, until **New trip**. The Quiet button pauses stories for 15, 30 or 60 minutes. |
 | Recorded voice | `docs/audio`, `tools/render_audio.py` | Both apps play the same natural-voice clips for hand-written stops. After editing a story, run the script: it re-records only clips whose words changed (tracked in `docs/audio/manifest.json`). |
+| One voice | `server/voice_server.py`, `VoiceService.swift` | Stories without a recording (Wikipedia places, towns) are made by the voice server in the same Kokoro voice. The app asks for the next few places' audio about 6 minutes ahead, keeps it on the phone, and if a story comes up before its audio is ready, waits up to 5 seconds. With no server, or offline and not cached, the phone's voice reads it. See **Voice server** below. |
+| Names | `Resources/pronunciations.json`, `Pronunciations.swift` | How to say names the voices get wrong (Schuylkill → "Skookill", Udvar-Hazy, Pepe's, Concord…). Used for recordings, generated audio and the phone voice, never for text on screen. Editable in Preferences › Voice › Pronunciations; re-run `render_audio.py` after changing the bundled list. |
+| Direction of travel | `POI.directions`, `POI.resolved(forCourse:)` | A stop can carry wording (and a trigger point) for one direction. The I-95 state lines welcome you to the state you're entering: southbound, "Pennsylvania" becomes "Delaware", "Delaware" becomes "Maryland" and "Connecticut" becomes "New York". Each direction is its own story, so the drive home isn't blocked by the way out. |
+| Offline | `POIRepository`, `VoiceService` | All 56 stops and their audio ship with the app. Wikipedia places found on a trip, and their generated audio, stay on the phone until New trip. |
+| Bluetooth | `Narrator` | Over Bluetooth, CarPlay or AirPlay, half a second of silence plays first, so the car's audio is awake before the first word. |
 | Driving screen | `DriveView.swift`, `TripModel.screen` | One state at a time: **Ready**, **Between stories** (map, "Next: X, in about 6 min", speed), **Story** (side arrow with words, title on a highway sign at 40 pt or more, progress), **Full detail**, **Quiet**, **Weak GPS** and **Trip ended**. While moving (over 5 mph) it shows only a direction, a title and one status line, with four 76 pt controls: Replay, Skip, Quiet (30 min) and What's around here? There are no pop-ups, and the navigation bar is hidden. Changes are one 300 ms fade, none with Reduce Motion. In landscape the story is on the left, the map in the middle and the controls on the passenger edge. Larger text drops the map, never the title. Every text color is 7:1 contrast or better (`Theme.swift`). |
 | Moving or parked | `MotionTracker` | Parked means stopped for 60 s, so a red light never opens the detail. Parked shows the whole story: photo and credit, full text, Read more, Save, Open in Maps, and Wikipedia's license. **I'm a passenger: show more** opens it for one story while moving. Parked for 2 hours ends the trip. |
 | Weak GPS | `TripModel.isSignalWeak` | No fix for over 10 s while moving: one status line, and no left or right anywhere, including the lock screen. Offline only drops Wikipedia places: the status line says so. |
@@ -66,6 +71,22 @@ POIRepository ────────────┤   curated_pois.json + Wiki
 | Siri | `Intents.swift` | "Replay that in Roadtrip Guide", "Roadtrip Guide skip", "Quiet Roadtrip Guide", "Ask Roadtrip Guide what's around here". |
 | Saved places and recap | `TripModel.saved`, `TripRecap` | Save a place from the detail or the trip log; it stays across trips with Open in Maps. End trip shows stories, miles and saved places, with a Share button. |
 | App | `RoadtripGuide/` | SwiftUI (iOS 18, `@Observable`). First-time setup asks only who's in the car and which themes; location is explained in one sentence before iOS asks, and if it's refused the Ready screen says what stops working, with a Settings link. |
+
+## Voice server
+
+Wikipedia stories are made in the same voice as the recorded stops by a small server (`server/`). It runs Kokoro, a free open voice model, on its own CPU: no API key, no per-character cost. A 10-second story takes about 2.5 seconds on 4 cores, and every story is cached, so it's only made once.
+
+```bash
+docker build -t roadtrip-voice server
+```
+
+```bash
+docker run -p 8080:8080 -e ROADTRIP_VOICE_TOKEN=pick-a-long-random-string roadtrip-voice
+```
+
+Then in the app, open Preferences › Voice, enter the server's address and the token, and tap **Test voice server**. To try it at home, run it on your Mac and use `http://<your Mac's IP>:8080` while the phone is on the same Wi-Fi. On the road, the server needs a public `https://` address: any host that runs a Docker container works (1 GB memory is enough). The token is optional, but without one anyone who finds the address can use your server; requests are also rate-limited and capped at 1,500 characters. The token is stored in the iPhone Keychain, never in the app's code.
+
+To build an address into the app instead of typing it, set `RoadtripVoiceServer` in `project.yml`.
 
 ## Roadmap ideas
 

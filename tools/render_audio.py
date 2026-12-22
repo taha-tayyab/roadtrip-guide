@@ -52,17 +52,47 @@ def intros(p, kid):
     return v
 
 
+PRONUNCIATIONS = os.path.join(ROOT, "RoadtripGuide/Resources/pronunciations.json")
+
+
+def stops():
+    """Every stop as told: each one, plus one per direction-specific wording (id "<id>~<label>"),
+    mirroring POI.resolved(forCourse:)."""
+    for p in json.load(open(SOURCE)):
+        yield p
+        for d in p.get("directions") or []:
+            v = dict(p, id=f"{p['id']}~{d['label']}")
+            v.pop("directions")
+            for key in ("name", "shortName", "summary", "kidSummary", "coordinate", "reachMeters", "visible", "wikipedia"):
+                if key in d:
+                    v[key] = d[key]
+            if "summary" in d and "kidSummary" not in d:
+                v.pop("kidSummary", None)
+            if "name" in d and "shortName" not in d:
+                v.pop("shortName", None)
+            yield v
+
+
+def say(text, names):
+    """Applies the pronunciation list (whole words, longest first), as Pronunciations.apply does."""
+    if not names:
+        return text
+    pattern = "|".join(re.escape(w) for w in sorted(names, key=len, reverse=True))
+    return re.sub(r"(?<![^\W_])(?:" + pattern + r")(?![^\W_])", lambda m: names[m.group(0)], text)
+
+
 def jobs():
+    names = json.load(open(PRONUNCIATIONS))
     out = {"greet.a": "Roadtrip Guide is on. I'll point things out as we go.",
            "greet.k": "Road trip guide is ready! Keep your eyes peeled."}
-    for p in json.load(open(SOURCE)):
+    for p in stops():
         for age, kid in (("a", False), ("k", True)):
             for var, text in intros(p, kid).items():
                 out[f"{p['id']}.{age}.{var}"] = text
             out[f"{p['id']}.{age}.body"] = (p.get("kidSummary") or first_sentence(p["summary"])) if kid else p["summary"]
         # Mixed wording: the kids' introduction, then one grown-up fact.
         out[f"{p['id']}.m.body"] = first_sentence(p["summary"])
-    return out
+    return {name: say(text, names) for name, text in out.items()}
 
 
 def measure(path):

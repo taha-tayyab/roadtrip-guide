@@ -11,17 +11,24 @@ public struct NarrationComposer: Sendable {
         self.tidier = tidier
     }
 
-    public func compose(_ trigger: Trigger, at date: Date = Date()) -> Narration {
+    /// `preview: true` composes without changing trip state (which states have been named),
+    /// to prepare a story's audio a few minutes before it plays.
+    public func compose(_ trigger: Trigger, at date: Date = Date(), preview: Bool = false) -> Narration {
         let poi = trigger.poi
         let wording = preferences.effectiveWording
         let kidIntro = wording != .grownUps
         let raw = rawBody(for: poi, wording: wording)
-        let body = poi.source == .wikipedia ? tidier.tidy(raw) : raw
+        let body = poi.source == .wikipedia ? tidier.tidy(raw, rememberStates: !preview) : raw
         let visible = poi.isVisible(on: date)
         let text = "\(introduction(for: trigger, kid: kidIntro, visible: visible)) \(body)"
         var clips: [String]?
+        var segments: [String]?
         if poi.source == .curated, let variant = Self.clipVariant(for: trigger, visible: visible) {
             clips = ["\(poi.id).\(kidIntro ? "k" : "a").\(variant)", "\(poi.id).\(Self.bodyClipCode(wording)).body"]
+        } else {
+            // No recording: natural audio is generated for these, without the distance, like the
+            // recorded introductions, so it can be prepared minutes ahead.
+            segments = [introduction(for: trigger, kid: kidIntro, visible: visible, withDistance: false), body]
         }
         var n = Narration(poiID: poi.id, title: poi.name, text: text, timestamp: date, sourceURL: poi.articleURL, clips: clips)
         n.displayTitle = poi.displayTitle
@@ -30,6 +37,8 @@ public struct NarrationComposer: Sendable {
         n.source = poi.source
         n.isCrossing = poi.kind == .town || poi.kind == .crossing
         n.fullText = fullText(for: poi)
+        n.segments = segments
+        n.kidVoice = kidIntro
         return n
     }
 
@@ -66,7 +75,7 @@ public struct NarrationComposer: Sendable {
     /// The whole story to read when parked: the grown-up text, tidied.
     public func fullText(for poi: POI) -> String {
         let raw = rawBody(for: poi, wording: .grownUps)
-        return poi.source == .wikipedia ? tidier.tidy(raw, rememberStates: false) : raw
+        return poi.source == .wikipedia ? tidier.tidy(raw, rememberStates: false, dropSpoken: false) : raw
     }
 
     /// Which recorded introduction matches the spoken one (see tools/render_audio.py).
@@ -80,11 +89,11 @@ public struct NarrationComposer: Sendable {
         }
     }
 
-    func introduction(for trigger: Trigger, kid: Bool, visible: Bool) -> String {
+    func introduction(for trigger: Trigger, kid: Bool, visible: Bool, withDistance: Bool = true) -> String {
         let name = trigger.poi.name
         let rel = trigger.relation
         let ahead = rel.alongTrack ?? rel.distance
-        let distancePhrase = ahead > 200 ? ", in about \(Self.spokenDistance(ahead, units: preferences.units))" : ""
+        let distancePhrase = withDistance && ahead > 200 ? ", in about \(Self.spokenDistance(ahead, units: preferences.units))" : ""
 
         if trigger.poi.kind == .town {
             return kid ? "We're coming into \(name)!" : "Coming up: \(name)."

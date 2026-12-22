@@ -4,6 +4,10 @@ import RoadtripCore
 
 /// Points of interest near the vehicle: the curated set bundled with the app,
 /// plus Wikipedia articles fetched for the stretch of road ahead.
+///
+/// Works offline (E9): the hand-written stops and their audio ship with the app, and every
+/// Wikipedia place found on this trip is kept on the phone until New trip, so the drive home
+/// and dead zones still have stories.
 @MainActor
 @Observable
 final class POIRepository {
@@ -23,12 +27,30 @@ final class POIRepository {
     private let lookahead = 4_000.0
     /// Search again after the search point has moved this far.
     private let refetchDistance = 3_000.0
-    /// Forget fetched POIs farther away than this.
-    private let pruneDistance = 50_000.0
+    /// Keep at most this many Wikipedia places; past it, the farthest go first.
+    private let maxKept = 5_000
+
+    private static var tripFile: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("trip_places.json")
+    }
 
     init() {
         for poi in Self.loadCurated() { byID[poi.id] = poi }
+        if let data = try? Data(contentsOf: Self.tripFile),
+           let kept = try? JSONDecoder().decode([POI].self, from: data) {
+            for poi in kept where byID[poi.id] == nil { byID[poi.id] = poi }
+        }
         pois = Array(byID.values)
+    }
+
+    /// New trip: forget the Wikipedia places kept from the last one.
+    func forgetTripPlaces() {
+        byID = byID.filter { $0.value.source == .curated }
+        pois = Array(byID.values)
+        quietTowns = []
+        lastFetchCenter = nil
+        try? FileManager.default.removeItem(at: Self.tripFile)
     }
 
     func refreshIfNeeded(state: VehicleState, preferences: UserPreferences) async {
@@ -87,9 +109,23 @@ final class POIRepository {
         for poi in found where byID[poi.id] == nil {
             byID[poi.id] = poi
         }
-        // Drop far-away Wikipedia entries so the list stays small on long drives.
-        byID = byID.filter { $0.value.source == .curated || Geo.distance($0.value.coordinate, position) < pruneDistance }
+        let wiki = byID.values.filter { $0.source != .curated }
+        if wiki.count > maxKept {
+            let farthest = wiki.sorted { Geo.distance($0.coordinate, position) > Geo.distance($1.coordinate, position) }
+            for poi in farthest.prefix(wiki.count - maxKept) { byID[poi.id] = nil }
+        }
         pois = Array(byID.values)
+        saveTripPlaces()
+    }
+
+    private func saveTripPlaces() {
+        let wiki = byID.values.filter { $0.source != .curated }
+        guard let data = try? JSONEncoder().encode(Array(wiki)) else { return }
+        let file = Self.tripFile
+        Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: file, options: .atomic)
+        }
     }
 
     private static func loadCurated() -> [POI] {

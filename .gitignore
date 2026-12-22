@@ -7,3 +7,5 @@ xcuserdata/
 .DS_Store
 __pycache__/
 RoadtripGuideWidget/Info.plist
+server/cache/
+server/models/

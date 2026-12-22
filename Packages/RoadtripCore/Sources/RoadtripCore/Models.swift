@@ -129,6 +129,62 @@ public enum Wording: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// A stop's wording for one direction of travel. Anything left out keeps the stop's own value.
+public struct DirectionalWording: Codable, Hashable, Sendable {
+    /// Short name for this direction, e.g. "southbound". Becomes part of the story's id.
+    public var label: String
+    /// Direction of travel this applies to, in degrees (0 = north)…
+    public var heading: Double
+    /// …give or take this many degrees.
+    public var spread: Double
+    public var name: String?
+    public var shortName: String?
+    public var summary: String?
+    public var kidSummary: String?
+    /// Where to trigger instead, if the story should start somewhere else going this way.
+    public var coordinate: Coordinate?
+    public var reachMeters: Double?
+    public var visibility: Visibility?
+    public var wikipediaTitle: String?
+
+    enum CodingKeys: String, CodingKey {
+        case label, heading, spread, name, shortName, summary, kidSummary, coordinate, reachMeters
+        case visibility = "visible"
+        case wikipediaTitle = "wikipedia"
+    }
+
+    public init(label: String, heading: Double, spread: Double = 60, name: String? = nil, shortName: String? = nil,
+                summary: String? = nil, kidSummary: String? = nil, coordinate: Coordinate? = nil,
+                reachMeters: Double? = nil, visibility: Visibility? = nil, wikipediaTitle: String? = nil) {
+        self.label = label
+        self.heading = heading
+        self.spread = spread
+        self.name = name
+        self.shortName = shortName
+        self.summary = summary
+        self.kidSummary = kidSummary
+        self.coordinate = coordinate
+        self.reachMeters = reachMeters
+        self.visibility = visibility
+        self.wikipediaTitle = wikipediaTitle
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decode(String.self, forKey: .label)
+        heading = try c.decode(Double.self, forKey: .heading)
+        spread = try c.decodeIfPresent(Double.self, forKey: .spread) ?? 60
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        shortName = try c.decodeIfPresent(String.self, forKey: .shortName)
+        summary = try c.decodeIfPresent(String.self, forKey: .summary)
+        kidSummary = try c.decodeIfPresent(String.self, forKey: .kidSummary)
+        coordinate = try c.decodeIfPresent(Coordinate.self, forKey: .coordinate)
+        reachMeters = try c.decodeIfPresent(Double.self, forKey: .reachMeters)
+        visibility = try c.decodeIfPresent(Visibility.self, forKey: .visibility)
+        wikipediaTitle = try c.decodeIfPresent(String.self, forKey: .wikipediaTitle)
+    }
+}
+
 /// Light or dark screen. Automatic follows sunrise and sunset where the car is.
 public enum Appearance: String, Codable, CaseIterable, Identifiable, Sendable {
     case automatic, light, dark
@@ -267,10 +323,13 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
     public var shortName: String?
     /// Wikipedia article title, for the photo and "Read more" of a hand-written stop.
     public var wikipediaTitle: String?
+    /// Different wording (and optionally a different trigger point) for one direction of travel,
+    /// e.g. a state line that should welcome you to whichever state you're entering.
+    public var directions: [DirectionalWording]?
 
     enum CodingKeys: String, CodingKey {
         case id, name, coordinate, kind, themes, minAge, year, summary, kidSummary, reachMeters,
-             priority, source, url, pageID, townFacts, kidApproved, shortName
+             priority, source, url, pageID, townFacts, kidApproved, shortName, directions
         case visibility = "visible"
         case wikipediaTitle = "wikipedia"
     }
@@ -300,6 +359,27 @@ public struct POI: Identifiable, Codable, Hashable, Sendable {
     }
 
     public var reach: Double { reachMeters ?? kind.defaultReach }
+
+    /// This stop as told to a car travelling on `course` (degrees). A matching direction replaces
+    /// the wording, and its id becomes "<id>~<label>", so it's a separate story: the drive home
+    /// hears the other state's welcome even though the way out already heard this one.
+    public func resolved(forCourse course: Double?) -> POI {
+        guard let course, let directions,
+              let match = directions.first(where: { abs(Geo.normalize180(course - $0.heading)) <= $0.spread })
+        else { return self }
+        var p = self
+        p.id = "\(id)~\(match.label)"
+        p.directions = nil
+        if let v = match.name { p.name = v }
+        if let v = match.shortName { p.shortName = v } else if match.name != nil { p.shortName = nil }
+        if let v = match.summary { p.summary = v }
+        if let v = match.kidSummary { p.kidSummary = v } else if match.summary != nil { p.kidSummary = nil }
+        if let v = match.coordinate { p.coordinate = v }
+        if let v = match.reachMeters { p.reachMeters = v }
+        if let v = match.visibility { p.visibility = v }
+        if let v = match.wikipediaTitle { p.wikipediaTitle = v }
+        return p
+    }
 
     /// The title on screen: the short name, without a leading "the", capitalized.
     public var displayTitle: String {
@@ -389,4 +469,9 @@ public struct Narration: Identifiable, Codable, Equatable, Sendable {
     public var isCrossing: Bool? = nil
     /// The whole story, for reading when parked.
     public var fullText: String? = nil
+    /// For stories without a recording: the pieces to generate natural audio for (introduction
+    /// without the distance, then the story). Pronunciations are applied when the audio is made.
+    public var segments: [String]? = nil
+    /// Read a little slower, as the recorded kids' clips are.
+    public var kidVoice: Bool? = nil
 }

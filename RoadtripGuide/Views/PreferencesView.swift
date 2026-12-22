@@ -71,12 +71,23 @@ struct PreferencesForm: View {
             Text("Longer stories start earlier, so you hear the name before you pass. Earlier or Later shifts every story by a few seconds.")
         }
 
-        Section("Voice") {
+        Section {
+            VoiceServerSettings()
+            NavigationLink { PronunciationsView() } label: {
+                Label("Pronunciations", systemImage: "character.bubble")
+            }
+        } header: {
+            Text("Voice")
+        } footer: {
+            Text("Hand-written stops are recorded. With a voice server, Wikipedia stories are made in the same voice a few minutes ahead and kept on the phone. Without one, or offline, the phone's own voice reads them.")
+        }
+
+        Section("Phone voice") {
             VStack(alignment: .leading) {
                 Text("Speaking speed")
                 Slider(value: $store.value.speechRate, in: 0.35...0.6)
             }
-            Button("Preview voice", systemImage: "speaker.wave.2") { trip.previewVoice() }
+            Button("Preview phone voice", systemImage: "speaker.wave.2") { trip.previewVoice() }
         }
 
         Section {

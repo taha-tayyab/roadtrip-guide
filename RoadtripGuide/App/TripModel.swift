@@ -41,6 +41,8 @@ final class TripModel {
     let location = LocationService()
     let narrator = Narrator()
     let repository = POIRepository()
+    let voice = VoiceService()
+    let pronunciations = PronunciationStore()
 
     private(set) var isActive = false
     private(set) var current: Narration?
@@ -68,6 +70,8 @@ final class TripModel {
     private var passengerStoryID: UUID?
     /// Closed the parked detail for this story; don't reopen it until the next one.
     private var detailClosedFor: UUID?
+    /// A story whose audio is being made right now (a second or two, when it wasn't ready ahead).
+    @ObservationIgnored private var preparingID: UUID?
 
     /// Places already told on this trip. They won't come up again, even on the drive home,
     /// until someone starts a new trip.
@@ -108,6 +112,7 @@ final class TripModel {
     private init() {
         location.onUpdate = { [weak self] state in self?.handle(state) }
         narrator.timings = timings
+        narrator.generatedClip = { [weak self] name in self?.voice.clip(name) }
         // The gap before the next story starts when this one ends (E6).
         narrator.onFinished = { [weak self] in
             guard let self else { return }
@@ -221,6 +226,7 @@ final class TripModel {
     }
 
     func stop() {
+        cancelPreparing()
         isActive = false
         isTellingStory = false
         quietUntil = nil
@@ -248,6 +254,7 @@ final class TripModel {
     func forgetTrip() {
         let config = engine.config
         engine = TriggerEngine(config: config)
+        repository.forgetTripPlaces()
         log = []
         current = nil
         tripStartedAt = nil
@@ -290,11 +297,13 @@ final class TripModel {
     }
 
     func skip() {
+        cancelPreparing()
         narrator.stop()
     }
 
     func quiet(minutes: Int) {
         quietUntil = Date().addingTimeInterval(Double(minutes) * 60)
+        cancelPreparing()
         narrator.stop()
         updateLiveActivity()
     }
@@ -362,6 +371,14 @@ final class TripModel {
         narrator.say("Coming up on your right, in about half a mile: something worth seeing.")
     }
 
+    /// Asks the voice server for a sample and plays it. Returns false if the server can't be reached.
+    func testVoiceServer() async -> Bool {
+        let text = "This is the Roadtrip Guide voice. Stories from Wikipedia will sound just like this."
+        guard let name = await voice.prepare(text: text, speed: 1.0) else { return false }
+        narrator.say(text, clips: [name])
+        return true
+    }
+
     // MARK: - Internals
 
     private func beginTrip() {
@@ -381,12 +398,75 @@ final class TripModel {
                      clips: [kid ? "greet.k" : "greet.a"])
     }
 
+    /// Plays a story in one voice (A3): its recording, or its generated audio. Audio prepared ahead
+    /// plays at once; otherwise it's made now, waiting up to 5 seconds. Offline, or with no voice
+    /// server, the phone's voice reads it. Names go through the pronunciation list (A4).
     private func tell(_ narration: Narration, poi: POI?) {
+        cancelPreparing()
         currentPOI = poi
+        isTellingStory = true
+        var n = narration
+        guard n.clips == nil, let texts = segmentTexts(n) else { play(n); return }
+        let speed = Self.voiceSpeed(n)
+        let cached = texts.compactMap { voice.cached(text: $0, speed: speed) }
+        if cached.count == texts.count {
+            n.clips = cached
+            play(n)
+            return
+        }
+        guard voice.isConfigured else { play(n); return }
+        let story = n
+        preparingID = story.id
+        updateLiveActivity()
+        Task { [weak self] in
+            guard let self else { return }
+            let names = await self.voice.prepareAll(texts, speed: speed, timeout: 5)
+            guard self.preparingID == story.id else { return }   // skipped, quieted or replaced meanwhile
+            self.preparingID = nil
+            var ready = story
+            ready.clips = names
+            self.play(ready)
+        }
+    }
+
+    private func play(_ n: Narration) {
+        if let i = log.firstIndex(where: { $0.id == n.id }) { log[i] = n }
+        if current?.id == n.id { current = n }
         narrator.rate = preferences.value.speechRate
-        narrator.say(narration.text, clips: narration.clips)
+        narrator.say(pronunciations.apply(to: n.text), clips: n.clips)
         isTellingStory = true
         updateLiveActivity()
+        if replayingDrive == nil { save() }
+    }
+
+    private func cancelPreparing() {
+        guard preparingID != nil else { return }
+        preparingID = nil
+        isTellingStory = false
+    }
+
+    /// The pieces of a story without a recording, as the voice should say them.
+    private func segmentTexts(_ n: Narration) -> [String]? {
+        n.segments.map { $0.map { pronunciations.apply(to: $0) } }
+    }
+
+    /// Kids' wording is read a little slower, as in the recordings.
+    private static func voiceSpeed(_ n: Narration) -> Double { n.kidVoice == true ? 0.95 : 1.0 }
+
+    /// Makes the audio for the next few places about 6 minutes before they come up, so each story
+    /// starts on time in the same voice as the recordings.
+    private func prepareAhead(_ state: VehicleState, _ prefs: UserPreferences) {
+        guard voice.isConfigured else { return }
+        let composer = NarrationComposer(preferences: prefs, tidier: tidier)
+        for next in engine.upcomingList(state: state, pois: repository.pois, preferences: prefs, limit: 3)
+        where next.poi.source != .curated {
+            let n = composer.compose(engine.previewTrigger(for: next.poi, state: state), at: state.timestamp, preview: true)
+            guard let texts = segmentTexts(n) else { continue }
+            let speed = Self.voiceSpeed(n)
+            for text in texts where voice.cached(text: text, speed: speed) == nil {
+                Task { await voice.prepare(text: text, speed: speed) }
+            }
+        }
     }
 
     private func say(notice text: String) {
@@ -432,12 +512,13 @@ final class TripModel {
         previousState = state
         engine.observe(state)
         updateUpcoming(state, prefs)
+        prepareAhead(state, prefs)
 
         if let quietUntil {
             guard Date() >= quietUntil else { return }
             self.quietUntil = nil
         }
-        guard !narrator.isSpeaking else { return }
+        guard !narrator.isSpeaking, preparingID == nil else { return }
 
         engine.config.minGapSeconds = prefs.frequency.minGapSeconds
         let composer = NarrationComposer(preferences: prefs, tidier: tidier)

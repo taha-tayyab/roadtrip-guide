@@ -324,9 +324,27 @@ function allows(p){
 // Sides only from a reliable course: moving at 5 mph or more. Slower, keep the last good heading for 10 minutes.
 const reliable = s => s.speed >= 2.24 && s.course != null;
 const direction = s => reliable(s) ? s.course : (engine.good && s.t - engine.good.t < 600e3 ? engine.good.course : null);
+// A stop can have wording for one direction of travel (a state line welcomes you to whichever state
+// you're entering). That version is its own story, "<id>~<label>", as POI.resolved(forCourse:) in the app.
+const dirCache = new Map();
+function resolveDir(p, dir){
+  if (dir == null || !p.directions) return p;
+  const d = p.directions.find(d => Math.abs(((dir - d.heading + 540) % 360) - 180) <= (d.spread ?? 60));
+  if (!d) return p;
+  const id = `${p.id}~${d.label}`;
+  if (dirCache.has(id)) return dirCache.get(id);
+  const v = {...p, id, directions: undefined};
+  for (const k of ["name", "shortName", "summary", "kidSummary", "reachMeters", "visible", "wikipedia"]) if (k in d) v[k] = d[k];
+  if ("summary" in d && !("kidSummary" in d)) delete v.kidSummary;
+  if ("name" in d && !("shortName" in d)) delete v.shortName;
+  if (d.coordinate) v.pos = {lat: d.coordinate.latitude, lon: d.coordinate.longitude};
+  dirCache.set(id, v);
+  return v;
+}
 function candidates(s){
   const dir = direction(s), moving = reliable(s), out = [];
-  for (const p of pois.values()) {
+  for (const base of pois.values()) {
+    const p = resolveDir(base, dir);
     if (!allows(p)) continue;
     if (engine.announced[p.id]) continue;
     if (p.kind === "town" && p.source === "wikipedia") {
@@ -569,10 +587,19 @@ const player = new Audio(); player.preload = "auto";
 let queue = [], busy = false, speechTimer = null, onDone = null;
 function setProgress(f){ $("prog").firstElementChild.style.width = `${Math.round(Math.min(1, f)*100)}%`; }
 function finish(){ busy = false; clearInterval(speechTimer); setProgress(1); const d = onDone; onDone = null; d && d(); }
+// How to say names the voices get wrong (data/pronunciations.json, the list the recordings use).
+let sayAs = null;
+fetch("data/pronunciations.json").then(r => r.json()).then(list => {
+  const names = Object.keys(list).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!names.length) return;
+  const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp("(?<![\\p{L}\\p{N}])(?:" + names.map(esc).join("|") + ")(?![\\p{L}\\p{N}])", "gu");
+  sayAs = text => text.replace(re, m => list[m] ?? m);
+}).catch(() => {});
 function speakText(text){
   if (!("speechSynthesis" in window)) return finish();
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
+  const u = new SpeechSynthesisUtterance(sayAs ? sayAs(text) : text);
   u.rate = prefs.rate; u.lang = "en-US";
   const v = voices.find(v => v.voiceURI === prefs.voiceURI); if (v) u.voice = v;
   const start = Date.now(), est = text.length * 65 / prefs.rate;
@@ -699,7 +726,8 @@ $("recenter").addEventListener("click", () => { follow = true; $("recenter").sty
 // ---------- Up next ----------
 function renderNext(s){
   const dir = direction(s), items = [];
-  for (const p of pois.values()) {
+  for (const base of pois.values()) {
+    const p = resolveDir(base, dir);
     if (!allows(p) || engine.announced[p.id] || p.facts === null) continue;
     const r = relation(s.pos, p.pos, dir);
     if (dir != null) { if (r.along < 0 || r.along > 8000 || Math.abs(r.cross) > reachOf(p)) continue; }
@@ -868,7 +896,7 @@ fetch("data/curated_pois.json").then(r => r.json()).then(list => {
   drawMarkers();
 }).catch(e => showErr("Couldn't load the stories: " + e.message));
 // For automated tests.
-window.__rg = {pois, engine, compose, saveHeard, renderWho, setSimulating: v => { simulating = v; }, leadFor, storySeconds, candidates, relation, wikiPOI, allows, prefs, get timings(){ return timings; }};
+window.__rg = {pois, engine, compose, saveHeard, renderWho, setSimulating: v => { simulating = v; }, leadFor, storySeconds, candidates, relation, wikiPOI, allows, prefs, resolveDir, sayAs: t => sayAs ? sayAs(t) : t, get timings(){ return timings; }};
 }
 </script>
 </body>

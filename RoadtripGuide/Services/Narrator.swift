@@ -2,8 +2,11 @@ import AVFoundation
 import Observation
 import RoadtripCore
 
-/// Speaks narrations aloud: recorded clips when the app has them, otherwise the phone's voice.
+/// Speaks narrations aloud: recorded or generated clips when the app has them, otherwise the
+/// phone's voice.
 ///
+/// - Over Bluetooth and CarPlay, plays half a second of silence first, so the car's audio has
+///   woken up before the first word (A5).
 /// - Lowers music or podcasts while talking, then lets them come back up (A1), and keeps
 ///   working with the screen locked (UIBackgroundModes: audio).
 /// - Gives way to navigation prompts and phone calls (A2). Navigation apps interrupt
@@ -19,6 +22,8 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
 
     /// Clip lengths and sentence starts (docs/audio/timings.json).
     @ObservationIgnored var timings: [String: ClipTiming] = [:]
+    /// Generated clips (audio made by the voice server, cached on the phone): file and timing.
+    @ObservationIgnored var generatedClip: ((String) -> (url: URL, timing: ClipTiming)?)?
     /// Asked when an interruption ends: is the story still worth finishing?
     @ObservationIgnored var shouldResume: (() -> Bool)?
     /// Called once whenever a story stops playing, finished or not.
@@ -33,6 +38,10 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
     @ObservationIgnored private var spokenLocation = 0
     /// Every clip of the current story, for the progress bar.
     @ObservationIgnored private var storyClips: [String] = []
+    /// Phone-voice text waiting for the lead-in silence to finish.
+    @ObservationIgnored private var pendingSpeech: String?
+    @ObservationIgnored private let leadIn = Bundle.main.url(forResource: "leadin", withExtension: "mp3")
+    private static let leadInName = "leadin"
     /// Bumped on every new narration or stop, so late callbacks from an earlier one are ignored.
     @ObservationIgnored private var generation = 0
 
@@ -52,13 +61,25 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         }
     }
 
-    /// Recorded clips for these names, or nil unless every one is in the app bundle.
-    static func clipURLs(_ names: [String]?) -> [(name: String, url: URL)]? {
+    /// Clips for these names, recorded (in the app) or generated (cached), or nil unless every
+    /// one is on the phone.
+    func clipURLs(_ names: [String]?) -> [(name: String, url: URL)]? {
         guard let names, !names.isEmpty else { return nil }
         let found = names.compactMap { name in
-            Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "audio").map { (name, $0) }
+            (Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "audio")
+                ?? generatedClip?(name)?.url).map { (name, $0) }
         }
         return found.count == names.count ? found : nil
+    }
+
+    private func timing(_ name: String) -> ClipTiming? {
+        timings[name] ?? generatedClip?(name)?.timing
+    }
+
+    /// Bluetooth and car audio can take a moment to wake up and would swallow the first word.
+    private func needsLeadIn() -> Bool {
+        let wireless: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .carAudio, .airPlay]
+        return leadIn != nil && AVAudioSession.sharedInstance().currentRoute.outputs.contains { wireless.contains($0.portType) }
     }
 
     /// Plays the recorded clips if they're all bundled, otherwise reads `text` with the phone's voice.
@@ -67,12 +88,17 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         generation += 1
         isSpeaking = true
         isInterrupted = false
-        let found = Self.clipURLs(names)
+        let found = clipURLs(names)
         storyClips = found?.map(\.name) ?? []
         activateSession { [weak self] in
             guard let self else { return }
+            let lead: [(name: String, url: URL)] = self.needsLeadIn() ? [(Self.leadInName, self.leadIn!)] : []
             if let found {
-                self.clips = found
+                self.clips = lead + found
+                self.playClip(from: 0)
+            } else if !lead.isEmpty {
+                self.pendingSpeech = text
+                self.clips = lead
                 self.playClip(from: 0)
             } else {
                 self.speak(text)
@@ -84,11 +110,13 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
     func progress() -> Double {
         guard isSpeaking else { return 0 }
         if !storyClips.isEmpty {
-            let lengths = storyClips.map { timings[$0]?.d ?? 0 }
+            let lengths = storyClips.map { timing($0)?.d ?? 0 }
             let total = lengths.reduce(0, +)
             guard total > 0 else { return 0 }
-            let done = storyClips.count - clips.count
-            let elapsed = lengths.prefix(max(0, done)).reduce(0, +) + (player?.currentTime ?? 0)
+            let left = clips.filter { $0.name != Self.leadInName }
+            let done = storyClips.count - left.count
+            let playing = clips.first?.name == Self.leadInName ? 0 : (player?.currentTime ?? 0)
+            let elapsed = lengths.prefix(max(0, done)).reduce(0, +) + playing
             return min(1, elapsed / total)
         }
         guard let text = speechText, !text.isEmpty else { return 0 }
@@ -123,6 +151,7 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
 
     private func stopCurrent() {
         clips.removeAll()
+        pendingSpeech = nil
         player?.stop()
         player = nil
         speechText = nil
@@ -144,7 +173,15 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
 
     /// Plays the front clip from `time` seconds, then the rest of the queue.
     private func playClip(from time: TimeInterval) {
-        guard let clip = clips.first else { finished(); return }
+        guard let clip = clips.first else {
+            if let text = pendingSpeech {
+                pendingSpeech = nil
+                speak(text)
+            } else {
+                finished()
+            }
+            return
+        }
         do {
             let next = try AVAudioPlayer(contentsOf: clip.url)
             next.delegate = self
@@ -162,7 +199,9 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         Task { @MainActor in
             guard player === self.player, !self.isInterrupted else { return }
             // A short breath between the introduction and the story, like the web version.
-            try? await Task.sleep(for: .milliseconds(250))
+            if self.clips.first?.name != Self.leadInName {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
             guard player === self.player, !self.isInterrupted else { return }
             if !self.clips.isEmpty { self.clips.removeFirst() }
             self.playClip(from: 0)
@@ -230,7 +269,7 @@ final class Narrator: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
     private func resumeFromSentence() {
         if let player, let clip = clips.first {
             let position = player.currentTime
-            let start = timings[clip.name]?.sentenceStart(before: position) ?? max(0, position - 3)
+            let start = timing(clip.name)?.sentenceStart(before: position) ?? max(0, position - 3)
             playClip(from: start)
         } else if let text = speechText {
             let start = StoryLength.sentenceStart(in: text, before: spokenLocation)
