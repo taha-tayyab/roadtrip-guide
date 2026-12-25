@@ -170,16 +170,29 @@ struct DriveView: View {
 
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
 
-    /// The side badge with words, the title, and progress.
+    /// The place's photo, the side badge with words, the title, and progress. The badge's arrow
+    /// points at the place as the car moves, not just at the side it started on.
     @ViewBuilder
     private var storyPanel: some View {
         if let n = trip.current {
+            if verticalSize != .compact {
+                PlacePhoto(narration: n)
+            }
             if trip.isSignalWeak {
                 statusLine("Weak GPS: sides paused", systemImage: "location.slash")
             } else {
                 let crossing = n.isCrossing == true
+                let bearing = crossing ? nil : n.coordinate.flatMap { trip.liveBearing(to: $0) }
                 HStack(spacing: 12) {
-                    Image(systemName: SideArrow.symbol(side: n.side, isCrossing: crossing))
+                    Group {
+                        if let bearing {
+                            Image(systemName: "arrow.up")
+                                .rotationEffect(.degrees(bearing))
+                                .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: bearing)
+                        } else {
+                            Image(systemName: SideArrow.symbol(side: n.side, isCrossing: crossing))
+                        }
+                    }
                         .font(.system(size: 28, weight: .black))
                         .foregroundStyle(Palette.onAccent(scheme))
                         .frame(width: 56, height: 56)
@@ -308,6 +321,36 @@ struct DriveView: View {
     private var onboardingBinding: Binding<Bool> {
         Binding(get: { !trip.preferences.hasOnboarded },
                 set: { trip.preferences.hasOnboarded = !$0 })
+    }
+}
+
+/// The place's lead photo from Wikipedia, across the top of the story card. Shows nothing when
+/// there isn't one, and nothing offline.
+struct PlacePhoto: View {
+    let narration: Narration
+    @State private var photo: WikipediaPhoto?
+
+    var body: some View {
+        Group {
+            if let photo {
+                AsyncImage(url: photo.imageURL) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .accessibilityHidden(true)
+                .transition(.opacity)
+            } else {
+                Color.clear.frame(height: 0)
+            }
+        }
+        .task(id: narration.id) {
+            photo = nil
+            photo = await WikipediaPhoto.load(for: narration.sourceURL)
+        }
     }
 }
 

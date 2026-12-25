@@ -172,6 +172,14 @@ final class TripModel {
         return now.timeIntervalSince(fixAt) > Self.staleAfter && motion == .moving
     }
 
+    /// Where a place is right now, in degrees from straight ahead (positive = to the right), for
+    /// the arrow on the story card. Nil when the direction of travel isn't known.
+    func liveBearing(to place: Coordinate) -> Double? {
+        guard !isSignalWeak, let state = location.lastState, let direction = engine.direction(for: state)
+        else { return nil }
+        return Geo.normalize180(Geo.bearing(from: state.coordinate, to: place) - direction)
+    }
+
     /// "Next: Fort McHenry, in about 6 min", or nil.
     var upcomingText: String? {
         guard let upcoming else { return nil }
