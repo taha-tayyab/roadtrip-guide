@@ -404,16 +404,23 @@ function compose({p, r}){
   const kid = ageInfo()[3], name = p.name;
   const ahead = r.along ?? r.d, dp = ahead > 200 ? `, in about ${spokenDistance(ahead)}` : "";
   const vis = isVisible(p);
+  // Kids' hooks vary by place, as in the app (sum of the id's UTF-8 bytes, mod 3).
+  const h = [...new TextEncoder().encode(p.id.split("~")[0])].reduce((a, b) => a + b, 0) % 3;
   let intro, variant = (r.side === "left" || r.side === "right" || r.side === "ahead") && !vis ? "near-" + r.side : r.side;
   if (p.kind === "town") { intro = kid ? `We're coming into ${name}!` : `Coming up: ${name}.`; variant = "x"; }
   else if (p.kind === "crossing") { intro = kid ? `Here comes ${name}!` : `Coming up: ${name}.`; variant = "x"; }
   else if (r.side === "left" || r.side === "right") {
+    const s = r.side;
     intro = vis
-      ? (kid ? `Look out the ${r.side} window! That's ${name}.` : `Coming up on your ${r.side}${dp}: ${name}.`)
-      : (kid ? `Guess what? Nearby, off to the ${r.side}, is ${name}.` : `Nearby, off to your ${r.side}${dp}: ${name}.`);
+      ? (kid ? [`Look out the ${s} window! That's ${name}.`, `Quick, look ${s}! That's ${name}.`, `Eyes to the ${s}! There's ${name}.`][h]
+             : `Coming up on your ${s}${dp}: ${name}.`)
+      : (kid ? [`Did you know? Nearby, off to the ${s}, is ${name}.`, `Here's something cool. Not far off to the ${s} is ${name}.`, `Fun fact time! Close by, off to the ${s}, is ${name}.`][h]
+             : `Nearby, off to your ${s}${dp}: ${name}.`);
   } else if (r.side === "ahead") intro = vis
-      ? (kid ? `Look straight ahead! We're heading toward ${name}.` : `Straight ahead${dp}: ${name}.`)
-      : (kid ? `Guess what? Somewhere up ahead is ${name}.` : `Nearby, up ahead${dp}: ${name}.`);
+      ? (kid ? [`Look straight ahead! We're heading toward ${name}.`, `Look out the front window! That's ${name} ahead.`, `Eyes straight ahead! There's ${name}.`][h]
+             : `Straight ahead${dp}: ${name}.`)
+      : (kid ? [`Did you know? Somewhere up ahead is ${name}.`, `Here's something cool. Not far ahead is ${name}.`, `Fun fact time! Somewhere up ahead is ${name}.`][h]
+             : `Nearby, up ahead${dp}: ${name}.`);
   else if (r.side === "behind") intro = kid ? `We just passed ${name}.` : `We've just passed ${name}.`;
   else intro = kid ? `Right around here is ${name}.` : `You're near ${name}.`;
   const body = p.facts ? tidyGeo(kid ? p.facts.kid : p.facts.adult)

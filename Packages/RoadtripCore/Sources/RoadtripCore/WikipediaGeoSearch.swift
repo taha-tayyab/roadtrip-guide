@@ -90,7 +90,10 @@ public enum WikipediaGeoSearch {
         else { return nil }
 
         let themes = ContentClassifier.themes(title: page.title, description: page.description, extract: extract)
-        let kind = ContentClassifier.kind(description: page.description, themes: themes, extract: extract)
+        let guessed = ContentClassifier.kind(description: page.description, themes: themes, extract: extract)
+        guard let sight = ContentClassifier.sightline(title: page.title, description: page.description, kind: guessed)
+        else { return nil }
+        let kind = sight.kind
         return POI(
             id: "wiki-\(page.pageid)",
             // "Clifton, Virginia" is just "Clifton" out loud; the state is said once, elsewhere.
@@ -100,6 +103,7 @@ public enum WikipediaGeoSearch {
             themes: themes.isEmpty ? [.history] : themes,
             minAge: ContentClassifier.minimumAge(for: page.title + " " + extract),
             summary: extract,
+            reachMeters: sight.reach,
             priority: kind == .town ? 1 : 2,
             source: .wikipedia,
             url: page.fullurl,

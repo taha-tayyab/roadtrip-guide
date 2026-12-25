@@ -84,6 +84,47 @@ public enum ContentClassifier {
         return !excludedDescriptions.contains { description.contains($0) }
     }
 
+    /// How close to the road a Wikipedia place must be to be seen from it, and what kind of place
+    /// it really is; nil if it can't be seen from a road at all (a boat, a painting). Wikipedia
+    /// says nothing about sightlines, so this goes by what the place is: a creek only when you
+    /// cross it, a building only when it's beside the road, a mountain from miles away.
+    public static func sightline(title: String, description: String?, kind: POIKind) -> (kind: POIKind, reach: Double)? {
+        // What the place IS: the head of its description ("Tributary of the Severn River" →
+        // "tributary", "Historic log canoe") and the last word of its title ("Weems Creek").
+        let desc = (description ?? "").lowercased()
+        let head = desc.replacingOccurrences(of: #" (in|of|on|near|at|along|for|from) .*$"#, with: "",
+                                             options: .regularExpression)
+        let titleWords = title.lowercased().replacingOccurrences(of: #"\s*\(.*\)$"#, with: "", options: .regularExpression)
+            .split(separator: " ")
+        let last = titleWords.last.map(String.init) ?? ""
+        func any(_ words: String, in text: String) -> Bool {
+            text.regexMatches(#"\b("# + words + #")\b"#, caseInsensitive: true)
+        }
+        // Things that move or live indoors: a log canoe in a museum shed is no roadside sight.
+        if any("boat|ship|canoe|skipjack|bugeye|schooner|sloop|yacht|vessel|steamboat|steamship|tugboat|lightship|locomotive|aircraft|airplane|painting|manuscript",
+               in: head + " " + title.lowercased()) {
+            return nil
+        }
+        if kind == .town { return (kind, kind.defaultReach) }
+        // The description says what it is ("lake in Concord" for Walden Pond); the title's last
+        // word ("Weems Creek") only when the description says nothing we know.
+        let rules: [(words: String, kind: POIKind, reach: Double)] = [
+            ("creek|run|brook|branch|stream|tributary|cove|inlet|gut|pond|millpond|marsh|swamp|slough", .crossing, 80),
+            ("mountain|peak|summit|ridge|knob|butte|mesa|monadnock", .natural, 4000),
+            ("lighthouse|tower|skyscraper|stadium|bridge|dam|smokestack", .landmark, 1500),
+            ("river", .crossing, 150),
+            ("lake|reservoir|bay|harbor|harbour|sound|estuary", .natural, 400),
+        ]
+        for (fromTitle, text) in [(false, head), (true, last)] {
+            for rule in rules where any(rule.words, in: text) {
+                // A name ending "Ridge" or "Mount" is often a town or a house: mountains only by description.
+                if fromTitle && rule.reach == 4000 { continue }
+                return (rule.kind, rule.reach)
+            }
+        }
+        return (kind, 200)              // buildings, sites, parks: right beside the road
+    }
+
     public static func kind(description: String?, themes: Set<Theme>, extract: String? = nil) -> POIKind {
         let description = description?.lowercased() ?? ""
         if townDescriptions.contains(where: { description.contains($0) }) { return .town }

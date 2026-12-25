@@ -103,27 +103,62 @@ public struct NarrationComposer: Sendable {
         }
 
         // Never point at something people can't see: hidden places are only "nearby".
+        // Kids' hooks vary from place to place (the same place always gets the same one, so its
+        // recording matches).
+        let pick = Self.hookIndex(for: trigger.poi.id)
         switch rel.side {
         case .left, .right:
             let side = rel.side.rawValue
             if visible {
-                return kid ? "Look out the \(side) window! That's \(name)."
+                return kid ? Self.kidLook(side: side, name: name)[pick]
                            : "Coming up on your \(side)\(distancePhrase): \(name)."
             }
-            return kid ? "Guess what? Nearby, off to the \(side), is \(name)."
+            return kid ? Self.kidNearby(side: side, name: name)[pick]
                        : "Nearby, off to your \(side)\(distancePhrase): \(name)."
         case .ahead:
             if visible {
-                return kid ? "Look straight ahead! We're heading toward \(name)."
+                return kid ? Self.kidLookAhead(name: name)[pick]
                            : "Straight ahead\(distancePhrase): \(name)."
             }
-            return kid ? "Guess what? Somewhere up ahead is \(name)."
+            return kid ? Self.kidNearbyAhead(name: name)[pick]
                        : "Nearby, up ahead\(distancePhrase): \(name)."
         case .behind:
             return kid ? "We just passed \(name)." : "We've just passed \(name)."
         case .around:
             return kid ? "Right around here is \(name)." : "You're near \(name)."
         }
+    }
+
+    /// Which of the three kids' hooks a place gets: fixed per place, the same in
+    /// tools/render_audio.py (sum of the id's UTF-8 bytes, mod 3).
+    static func hookIndex(for id: String) -> Int {
+        let base = id.split(separator: "~").first.map(String.init) ?? id
+        return base.utf8.reduce(0) { $0 + Int($1) } % 3
+    }
+
+    // No "Guess what?": the phone's voice says "guess woot".
+    static func kidLook(side: String, name: String) -> [String] {
+        ["Look out the \(side) window! That's \(name).",
+         "Quick, look \(side)! That's \(name).",
+         "Eyes to the \(side)! There's \(name)."]
+    }
+
+    static func kidLookAhead(name: String) -> [String] {
+        ["Look straight ahead! We're heading toward \(name).",
+         "Look out the front window! That's \(name) ahead.",
+         "Eyes straight ahead! There's \(name)."]
+    }
+
+    static func kidNearby(side: String, name: String) -> [String] {
+        ["Did you know? Nearby, off to the \(side), is \(name).",
+         "Here's something cool. Not far off to the \(side) is \(name).",
+         "Fun fact time! Close by, off to the \(side), is \(name)."]
+    }
+
+    static func kidNearbyAhead(name: String) -> [String] {
+        ["Did you know? Somewhere up ahead is \(name).",
+         "Here's something cool. Not far ahead is \(name).",
+         "Fun fact time! Somewhere up ahead is \(name)."]
     }
 
     /// "about 300 feet", "half a mile", "1.5 kilometers" — rounded the way people talk.

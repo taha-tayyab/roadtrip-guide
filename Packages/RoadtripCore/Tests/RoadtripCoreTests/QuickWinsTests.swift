@@ -33,7 +33,9 @@ final class QuickWinsTests: XCTestCase {
 
     func testHiddenPlacesAreOnlyNearby() {
         XCTAssertTrue(compose(place(.no)).text.hasPrefix("Nearby, off to your right, in about a quarter mile: the Old Mill."))
-        XCTAssertTrue(compose(place(.no), kid: true).text.hasPrefix("Guess what? Nearby, off to the right, is the Old Mill."))
+        let kid = compose(place(.no), kid: true).text
+        XCTAssertTrue(kid.contains("off to the right") && kid.contains("the Old Mill"), kid)
+        XCTAssertFalse(kid.contains("Guess what"))
         let ahead = Relation(distance: 900, relativeBearing: 5, alongTrack: 900, crossTrack: 50, side: .ahead)
         XCTAssertTrue(compose(place(.no), side: ahead).text.hasPrefix("Nearby, up ahead, in about half a mile: the Old Mill."))
         XCTAssertTrue(compose(place(.yes)).text.hasPrefix("Coming up on your right, in about a quarter mile: the Old Mill."))

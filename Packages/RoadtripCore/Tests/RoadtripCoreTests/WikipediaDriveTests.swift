@@ -33,7 +33,9 @@ final class WikipediaDriveTests: XCTestCase {
             }
             t += 1
         }
-        XCTAssertGreaterThanOrEqual(told.count, 2, told.map(\.title).joined(separator: ", "))
+        // Only places close enough to see count now, so a straight line through Cupertino hears
+        // one or two, not every article within a mile.
+        XCTAssertGreaterThanOrEqual(told.count, 1, told.map(\.title).joined(separator: ", "))
         for story in told {
             XCTAssertTrue(story.text.hasPrefix("Nearby"), "Wikipedia places are never pointed at: \(story.text)")
             XCTAssertNil(story.clips)

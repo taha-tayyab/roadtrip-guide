@@ -31,7 +31,7 @@ final class POIRepository {
 
     private static var tripFile: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("trip_places.json")
+            .appendingPathComponent("trip_places.v2.json")
     }
 
     init() {

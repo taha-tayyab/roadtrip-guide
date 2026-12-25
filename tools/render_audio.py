@@ -38,16 +38,26 @@ def intros(p, kid):
     if k == "crossing":
         return {"x": f"Here comes {n}!" if kid else f"Coming up: {n}."}
     vis = p.get("visible", "no")
+    # Kids' hooks vary by place, as NarrationComposer.hookIndex does. No "Guess what?".
+    h = sum(p["id"].split("~")[0].encode("utf-8")) % 3
+    look = lambda s: [f"Look out the {s} window! That's {n}.", f"Quick, look {s}! That's {n}.",
+                      f"Eyes to the {s}! There's {n}."][h]
+    look_ahead = [f"Look straight ahead! We're heading toward {n}.",
+                  f"Look out the front window! That's {n} ahead.", f"Eyes straight ahead! There's {n}."][h]
+    nearby = lambda s: [f"Did you know? Nearby, off to the {s}, is {n}.",
+                        f"Here's something cool. Not far off to the {s} is {n}.",
+                        f"Fun fact time! Close by, off to the {s}, is {n}."][h]
+    nearby_ahead = [f"Did you know? Somewhere up ahead is {n}.", f"Here's something cool. Not far ahead is {n}.",
+                    f"Fun fact time! Somewhere up ahead is {n}."][h]
     v = {}
     if vis in ("yes", "seasonal"):
         for side in ("left", "right"):
-            v[side] = f"Look out the {side} window! That's {n}." if kid else f"Coming up on your {side}: {n}."
-        v["ahead"] = f"Look straight ahead! We're heading toward {n}." if kid else f"Straight ahead: {n}."
+            v[side] = look(side) if kid else f"Coming up on your {side}: {n}."
+        v["ahead"] = look_ahead if kid else f"Straight ahead: {n}."
     if vis in ("no", "seasonal"):
         for side in ("left", "right"):
-            v[f"near-{side}"] = (f"Guess what? Nearby, off to the {side}, is {n}." if kid
-                                 else f"Nearby, off to your {side}: {n}.")
-        v["near-ahead"] = f"Guess what? Somewhere up ahead is {n}." if kid else f"Nearby, up ahead: {n}."
+            v[f"near-{side}"] = nearby(side) if kid else f"Nearby, off to your {side}: {n}."
+        v["near-ahead"] = nearby_ahead if kid else f"Nearby, up ahead: {n}."
     v["around"] = f"Right around here is {n}." if kid else f"You're near {n}."
     return v
 
