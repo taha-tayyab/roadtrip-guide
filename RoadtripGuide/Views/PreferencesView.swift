@@ -100,6 +100,15 @@ struct PreferencesForm: View {
         } footer: {
             Text("Hand-picked stories are always on. Wikipedia adds coverage everywhere, sorted by simple keyword rules, so its age filtering is less precise.")
         }
+
+        Section {
+        } footer: {
+            Text(BuildInfo.line)
+                .font(.footnote.monospaced())
+                .frame(maxWidth: .infinity, alignment: .center)
+                .textSelection(.enabled)
+                .accessibilityLabel("Build \(BuildInfo.line)")
+        }
     }
 
     private func binding(for theme: Theme, in store: PreferencesStore) -> Binding<Bool> {
