@@ -103,11 +103,17 @@ struct PreferencesForm: View {
 
         Section {
         } footer: {
-            Text(BuildInfo.line)
-                .font(.footnote.monospaced())
-                .frame(maxWidth: .infinity, alignment: .center)
-                .textSelection(.enabled)
-                .accessibilityLabel("Build \(BuildInfo.line)")
+            VStack(spacing: 4) {
+                Text(BuildInfo.line)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Build \(BuildInfo.line)")
+                if let expiry = BuildInfo.expiryText() {
+                    Text(expiry)
+                        .font(.footnote.weight((BuildInfo.daysLeft() ?? 9) <= 2 ? .bold : .regular))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 

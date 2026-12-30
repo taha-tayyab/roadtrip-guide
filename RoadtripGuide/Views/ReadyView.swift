@@ -20,6 +20,9 @@ struct ReadyView: View {
                     if trip.location.authorization == .denied || trip.location.authorization == .restricted {
                         deniedNotice
                     }
+                    if let days = BuildInfo.daysLeft(), days <= 2, let expiry = BuildInfo.expiryText() {
+                        expiryNotice(expiry)
+                    }
                     GlassGroup { setupCard }
                 }
                 .padding(.horizontal, 12)
@@ -163,6 +166,20 @@ struct ReadyView: View {
         }
         .padding(24)
         .presentationDetents([.medium])
+    }
+
+    /// A free Apple account's install stops opening after 7 days: say so two days ahead.
+    private func expiryNotice(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(text, systemImage: "clock.badge.exclamationmark")
+                .font(.headline)
+            Text("Before then, plug the phone into your Mac and press ⌘R in Xcode to renew it.")
+                .font(.subheadline)
+        }
+        .foregroundStyle(Palette.caution(scheme))
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private var deniedNotice: some View {
